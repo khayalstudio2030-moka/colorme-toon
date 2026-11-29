@@ -47,6 +47,16 @@ app.use((req, res, next) => {
   }
   next();
 });
+// لينكات مباشرة لكل نوع كتاب (للبوستات والإعلانات): بتفتح الفورم على النوع ده على طول
+const BOOK_LINKS = {
+  '/hobbies': 'book=hobbies', '/habits': 'book=habits',
+  '/arabic': 'book=letters&set=ar', '/abc': 'book=letters&set=en',
+  '/numbers': 'book=letters&set=num_ar', '/numbers-en': 'book=letters&set=num_en',
+};
+app.get(Object.keys(BOOK_LINKS), (req, res) => {
+  const extra = new URLSearchParams(req.query).toString();
+  res.redirect(302, `/?${BOOK_LINKS[req.path]}${extra ? '&' + extra : ''}#order`);
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const rnd = (n = 16) => crypto.randomBytes(n).toString('hex');
