@@ -88,7 +88,7 @@ function finalPage(o, i) {
   if (!name) return null;
   const raw = path.join(RESULTS, o.id, name);
   if (o.bookType !== 'letters' || !fs.existsSync(raw)) return raw;
-  const out = path.join(RESULTS, o.id, `final-${String(i + 1).padStart(2, '0')}.png`);
+  const out = path.join(RESULTS, o.id, `final-v2-${String(i + 1).padStart(2, '0')}.png`); // v2: كلمات الأرقام أكبر
   try {
     const g = path.join(__dirname, 'assets', 'glyphs', `${books.setKey(o)}-${String(i + 1).padStart(2, '0')}-word.png`);
     const newest = Math.max(fs.statSync(raw).mtimeMs, fs.existsSync(g) ? fs.statSync(g).mtimeMs : 0);
