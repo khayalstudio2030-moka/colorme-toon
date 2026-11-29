@@ -92,6 +92,7 @@
   }
   document.querySelectorAll('input[name=bookType]').forEach((r) => r.addEventListener('change', () => { syncType(); if (window.track) window.track('book_type_' + bookType(), {}, true); }));
   try { const q = new URLSearchParams(location.search).get('book'); const r = q && document.querySelector(`input[name=bookType][value="${q}"]`); if (r) r.checked = true; } catch {}
+  try { const q = new URLSearchParams(location.search).get('set'); const r = q && document.querySelector(`input[name=lettersSet][value="${q}"]`); if (r) r.checked = true; } catch {}
   syncType();
 
   // الحيوان المفضل (اختيار واحد)

@@ -85,6 +85,14 @@
       <p class="gal-note">النماذج دي لأطفال متخيّلين اتعملوا بالذكاء الاصطناعي، عشان نحافظ على خصوصية أطفال عملائنا.</p>
       <div style="text-align:center;margin-top:18px"><a href="#order" class="btn" onclick="window.track&&window.track('order_cta')">اعمل كتاب لطفلك 🎨</a></div>
     </section>
+    <section class="examples" id="books">
+      <div class="head"><h2>شوف الكتب على الطبيعة 👀</h2><p>صفحات حقيقية من كتب اتعملت على الموقع. اختار نوع الكتاب ودوس على أي صفحة تكبّرها.</p></div>
+      <div class="bk-tabs" id="bkTabs" role="tablist" aria-label="نوع الكتاب"></div>
+      <div class="bk-strip" id="bkStrip"></div>
+      <p class="bk-desc" id="bkDesc"></p>
+      <div style="text-align:center;margin-top:16px"><a href="#order" class="btn" id="bkCta">اعمل الكتاب ده لطفلك 🎨</a></div>
+    </section>
+    <div class="lightbox" id="bkLb" hidden><button class="lb-x" aria-label="إغلاق">✕</button><button class="lb-nav lb-prev" aria-label="السابق">→</button><img id="bkLbImg" alt="" /><button class="lb-nav lb-next" aria-label="التالي">←</button></div>
     <div class="lightbox" id="lightbox" hidden><button class="lb-x" aria-label="إغلاق">✕</button><button class="lb-nav lb-prev" aria-label="السابق">→</button><img id="lbImg" alt="" /><button class="lb-nav lb-next" aria-label="التالي">←</button></div>
 
     <section class="card" id="order">
@@ -192,6 +200,7 @@
   <script src="/vendor/ScrollTrigger.min.js"></script>
   <script src="/gallery.js"></script>
   <script src="/motion.js"></script>
+  <script src="/books-show.js" defer></script>
   <script src="/app.js"></script>
 </body>
 </html>
