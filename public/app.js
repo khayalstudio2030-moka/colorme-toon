@@ -129,9 +129,20 @@
 
   // الصورة
   const drop = $('drop'), photo = $('photo');
+  const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   photo.addEventListener('change', () => {
     const f = photo.files[0];
+    $('err').textContent = '';
     if (!f) return drop.classList.remove('has');
+    // نرفض الملف على طول لو مش صورة مدعومة أو أكبر من 10 ميجا (بدل ما نستنى لحد الإرسال)
+    const bad = !OK_TYPES.includes(f.type) ? 'نوع الصورة لازم يكون JPG أو PNG أو WEBP (لو صورة آيفون، ابعتها سكرين شوت)'
+      : f.size > 10 * 1024 * 1024 ? 'الصورة أكبر من 10 ميجا' : '';
+    if (bad) {
+      photo.value = ''; drop.classList.remove('has'); $('pimg').removeAttribute('src');
+      $('err').textContent = bad;
+      $('err').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     $('pimg').src = URL.createObjectURL(f);
     drop.classList.add('has');
     if (window.track) window.track('photo_added', {}, true);
@@ -159,6 +170,8 @@
     if (!adminKey && !$('parentName').value.trim()) return fail('اكتب اسمك');
     const em = $('email').value.trim();
     if (!(adminKey && !em) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('الإيميل مش صحيح');
+    const ph = $('phone').value.replace(/[\s\-()]/g, '');
+    if (ph && !/^(\+?20|0020)?0?1[0125]\d{8}$/.test(ph)) return fail('رقم الموبايل مش صحيح (مثلاً 01012345678)');
     if (!$('consent').checked) return fail('لازم توافق على استخدام الصورة');
 
     const fd = new FormData();
