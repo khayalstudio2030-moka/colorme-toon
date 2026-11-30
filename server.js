@@ -53,6 +53,45 @@ const BOOK_LINKS = {
   '/arabic': 'book=letters&set=ar', '/abc': 'book=letters&set=en',
   '/numbers': 'book=letters&set=num_ar', '/numbers-en': 'book=letters&set=num_en',
 };
+// معاينة اللينك (فيسبوك/واتساب/لينكد إن) مختلفة لكل نوع كتاب: نفس index.html بس بعنوان ووصف وصورة القسم
+const SITE = 'https://colormetoon.com';
+const BOOK_META = {
+  habits: { url: '/habits', img: '/img/og/og-habits.jpg', title: 'كتاب العادات الحلوة — طفلك بطل كل صفحة | ColorMe Toon',
+    desc: '10 صفحات تلوين بشكل طفلك وهو بيعمل العادات الحلوة، وتحت كل صفحة جملة باسمه. انتي بتختاري لحد 10 عادات. PDF بـ 199 جنيه.' },
+  ar: { url: '/arabic', img: '/img/og/og-ar.jpg', title: 'حروفي العربي — 28 صفحة تلوين بطلها طفلك | ColorMe Toon',
+    desc: 'من أ لـ ي: كل صفحة فيها الحرف مفرّغ وكلمة بتبدأ بيه، وطفلك مرسوم كرتون من صورته. PDF يتطبع في البيت بـ 199 جنيه.' },
+  en: { url: '/abc', img: '/img/og/og-en.jpg', title: 'My ABC — 26 صفحة تلوين بطلها طفلك | ColorMe Toon',
+    desc: 'من A لـ Z: كل صفحة فيها الحرف الإنجليزي وكلمة بتبدأ بيه (Apple … Zebra)، وطفلك بطل الرسمة. PDF بـ 199 جنيه.' },
+  num_ar: { url: '/numbers', img: '/img/og/og-num_ar.jpg', title: 'أرقامي — 10 صفحات تلوين للأرقام بطلها طفلك | ColorMe Toon',
+    desc: 'من 1 لـ 10: الرقم واسمه (واحد … عشرة)، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
+  num_en: { url: '/numbers-en', img: '/img/og/og-num_en.jpg', title: 'My Numbers — الأرقام بالإنجليزي وطفلك بطلها | ColorMe Toon',
+    desc: 'One to Ten: الرقم واسمه بالإنجليزي، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
+};
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+let INDEX_HTML = null;
+function bookMetaKey(q) {
+  if (q.book === 'habits') return 'habits';
+  if (q.book === 'letters') { const s = q.set === 'num' ? 'num_ar' : String(q.set || 'ar'); return BOOK_META[s] ? s : 'ar'; }
+  return null;
+}
+app.get('/', (req, res, next) => {
+  const k = bookMetaKey(req.query);
+  if (!k) return next();
+  try { if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8'); } catch (e) { return next(); }
+  const m = BOOK_META[k], img = SITE + m.img, url = SITE + m.url;
+  const set = (re, val) => { html = html.replace(re, (all, a, b) => a + esc(val) + b); };
+  let html = INDEX_HTML.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`);
+  set(/(<meta name="description" content=")[^"]*(")/, m.desc);
+  set(/(<meta property="og:title" content=")[^"]*(")/, m.title);
+  set(/(<meta property="og:description" content=")[^"]*(")/, m.desc);
+  set(/(<meta property="og:image" content=")[^"]*(")/, img);
+  set(/(<meta property="og:url" content=")[^"]*(")/, url);
+  set(/(<meta property="og:image:alt" content=")[^"]*(")/, m.title);
+  set(/(<meta name="twitter:title" content=")[^"]*(")/, m.title);
+  set(/(<meta name="twitter:description" content=")[^"]*(")/, m.desc);
+  set(/(<meta name="twitter:image" content=")[^"]*(")/, img);
+  res.set('Cache-Control', 'no-cache').type('html').send(html);
+});
 app.get(Object.keys(BOOK_LINKS), (req, res) => {
   const extra = new URLSearchParams(req.query).toString();
   res.redirect(302, `/?${BOOK_LINKS[req.path]}${extra ? '&' + extra : ''}#order`);
@@ -219,6 +258,8 @@ app.post('/api/orders', (req, res) => {
     if (bookType === 'hobbies' && !interests.length) return fail('اختار حاجة واحدة على الأقل الطفل بيحبها');
     if (bookType === 'habits' && !habits.length) return fail('اختار عادة واحدة على الأقل');
     if (bookType === 'habits' && !['boy', 'girl'].includes(b.childGender)) return fail('اختار ولد ولا بنت (عشان الجمل في الكتاب)');
+    const phoneRaw = String(b.phone || '').replace(/[\s\-()]/g, '');
+    if (phoneRaw && !/^(\+?20|0020)?0?1[0125]\d{8}$/.test(phoneRaw)) return fail('رقم الموبايل مش صحيح (مثلاً 01012345678)');
     if (b.consent !== 'true') return fail('لازم توافق على الشروط');
 
     const order = store.create({
