@@ -19,9 +19,17 @@
     }
     t.innerHTML = html + '<div style="font-size:12px;color:#777;margin-top:6px">(دوس هنا عشان تقفل)</div>';
   }
-  if (standalone) return show(false);
+  // لو التطبيق متثبّت على الجهاز ده (اتفتح منه قبل كده أو اتثبّت من الزرار)، مانظهرش «نزّل التطبيق» في المتصفح تاني
+  const KEY = 'cmt_app_installed';
+  const mark = () => { try { localStorage.setItem(KEY, '1'); } catch {} };
+  let installed = false;
+  try { installed = localStorage.getItem(KEY) === '1'; } catch {}
+  if (standalone) { mark(); return show(false); }
+  if (installed) return show(false);
+  // كروم أندرويد: يقدر يعرف لو التطبيق متثبّت فعلاً
+  if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((a) => { if (a && a.length) { mark(); show(false); } }).catch(() => {});
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; show(true); });
-  addEventListener('appinstalled', () => { show(false); if (window.track) window.track('app_installed', {}, true); });
+  addEventListener('appinstalled', () => { mark(); show(false); if (window.track) window.track('app_installed', {}, true); });
   document.addEventListener('DOMContentLoaded', () => {
     if (ios || inApp) show(true);
     btns().forEach((b) => b.addEventListener('click', async (ev) => {
