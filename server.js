@@ -722,4 +722,9 @@ app.listen(PORT, () => {
       generateOnServer(o.id);
     });
   }
+  // ولو كان بيلوّن غلاف وقت الـ restart، الغلاف كان بيفضل «بيتعمل» على طول — نكمّله
+  store.all().filter((o) => o.status === 'ready' && !o.cover && o.coverStatus === 'pending').forEach((o) => {
+    console.log(`[cover] بكمّل غلاف ${o.id} بعد الـ restart`);
+    makeCover(o.id);
+  });
 });
