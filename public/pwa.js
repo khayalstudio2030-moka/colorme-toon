@@ -3,6 +3,8 @@
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+  // متصفح فيسبوك/إنستجرام/تيك توك الداخلي مابيعرفش يثبّت التطبيق: نطلب منهم يفتحوا الموقع في المتصفح الأول
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.test(navigator.userAgent);
   let deferred = null;
   const btns = () => document.querySelectorAll('[data-install]');
   const show = (on) => btns().forEach((b) => (b.hidden = !on));
@@ -21,10 +23,13 @@
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; show(true); });
   addEventListener('appinstalled', () => { show(false); if (window.track) window.track('app_installed', {}, true); });
   document.addEventListener('DOMContentLoaded', () => {
-    if (ios) show(true);
+    if (ios || inApp) show(true);
     btns().forEach((b) => b.addEventListener('click', async (ev) => {
       ev.preventDefault();
       if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; show(false); return; }
+      if (inApp) return toast(ios
+        ? 'إنت فاتح الموقع من جوه فيسبوك أو إنستجرام. دوس <b>⋯</b> فوق واختار <b>«فتح في Safari»</b>، وبعدين من Safari دوس <b>⬆️</b> ← <b>«إضافة إلى الشاشة الرئيسية»</b>.'
+        : 'إنت فاتح الموقع من جوه فيسبوك أو إنستجرام. دوس <b>⋮</b> فوق واختار <b>«فتح في Chrome»</b>، وبعدين من قايمة Chrome اختار <b>«تثبيت التطبيق»</b>.');
       if (ios) return toast('على الآيفون: دوس زرار المشاركة <b>⬆️</b> تحت في Safari، وبعدين اختار <b>«إضافة إلى الشاشة الرئيسية»</b>.');
       toast('من قايمة المتصفح <b>⋮</b> اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.');
     }));

@@ -123,8 +123,14 @@
 
   // الزرار الثابت تحت: يختفي لما الفورم يظهر
   const sticky = $('stickyCta'), orderSec = $('order');
+  // وكمان يختفي في أول الصفحة طول ما زرار «اعمل كتاب لطفلك» اللي فوق باين (عشان مايبقاش فيه زرارين ورا بعض)
+  const heroCta = document.querySelector('.hero-cta');
   if (sticky && orderSec && 'IntersectionObserver' in window) {
-    new IntersectionObserver((es) => es.forEach((e) => sticky.classList.toggle('hide', e.isIntersecting || e.boundingClientRect.top < 0))).observe(orderSec);
+    let atOrder = false, heroOn = !!heroCta;
+    const upd = () => sticky.classList.toggle('hide', atOrder || heroOn);
+    new IntersectionObserver((es) => es.forEach((e) => { atOrder = e.isIntersecting || e.boundingClientRect.top < 0; upd(); })).observe(orderSec);
+    if (heroCta) new IntersectionObserver((es) => es.forEach((e) => { heroOn = e.isIntersecting; upd(); })).observe(heroCta);
+    upd();
   }
 
   // الصورة

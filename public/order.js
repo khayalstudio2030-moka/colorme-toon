@@ -1,4 +1,5 @@
 (() => {
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.test(navigator.userAgent);
   const q = new URLSearchParams(location.search);
   const id = q.get('id'), t = q.get('t');
   const box = document.getElementById('box');
@@ -49,6 +50,10 @@
     } else if (o.status === 'ready') {
       box.innerHTML = `<img class="mascot" src="/img/step-download.png" alt=""/><h2>كتاب تلوين ${name} جاهز!</h2>
         <p class="hint">اطبع الكتاب على ورق A4 وسيب ${name} يلوّن 🎨</p>
+        ${IN_APP ? `<div class="hint" style="background:#FFF4EC;border:3px solid #141414;border-radius:16px;padding:12px 14px;margin:10px 0;line-height:1.8">
+          📲 إنت فاتح الصفحة من جوه فيسبوك أو إنستجرام، والتحميل ساعات مابيشتغلش هنا.<br>
+          دوس <b>${/iphone|ipad|ipod/i.test(navigator.userAgent) ? '⋯' : '⋮'}</b> فوق واختار <b>«فتح في المتصفح»</b>، أو انسخ اللينك وافتحه في Chrome أو Safari.
+          <br><button type="button" class="btn alt small" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).then(()=>{this.textContent='اتنسخ ✅'})">📋 انسخ لينك الصفحة</button></div>` : ''}
         <div class="dl-row">
           ${o.coverStatus === 'pending'
             ? '<span class="btn is-wait" aria-disabled="true">🖍️ بنلوّن الغلاف… ثواني</span>'
