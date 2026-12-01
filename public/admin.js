@@ -61,6 +61,9 @@
     $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.k; render(); }));
     const list = filtered();
     if (!list.length) { $('list').innerHTML = '<p class="empty">مفيش طلبات هنا 👌</p>'; return; }
+    const waPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; else if (d.startsWith('1') && d.length === 10) d = '20' + d; return d.length >= 11 ? d : ''; };
+    const waText = (o) => `أهلاً يا أم ${o.childName} 💛\nشكراً إنك وثقتي في ColorMe Toon وعملتي كتاب ${o.childName} معانا 🎨\nيهمنا جداً نعرف رأيك، ممكن دقيقة تجاوبي على كام سؤال من هنا؟\n👈 ${o.reviewUrl}\nولو فيه أي صفحة محتاجة تتعدل، قوليلنا ونعيد رسمها مجاناً 🙏`;
+    const rvLine = (r) => r ? `<div style="background:#FFF4EC;border:2px solid #141414;border-radius:12px;padding:6px 10px;margin-top:6px"><b>رأي العميل:</b> ${'⭐'.repeat(r.rating)} (${r.rating}/5) — الشبه: ${esc(r.likeness)} · انبسط: ${esc(r.enjoyed)} · يرشّحنا: ${esc(r.recommend)}${r.favPage != null ? ` · أكتر صفحة: ${r.favPage === 0 ? 'الغلاف' : r.favPage}` : ''}${r.comment ? `<br>«${esc(r.comment)}»` : ''}<br>${r.publishOk ? '✅ موافق ننشر رأيه' : '🔒 مش موافق على النشر'} · ${new Date(r.at).toLocaleString('ar-EG')}</div>` : '';
     $('list').innerHTML = list.map((o) => {
       const rc = o.hasReceipt ? `/api/admin/orders/${o.id}/receipt?key=${encodeURIComponent(key)}` : '';
       return `<div class="ord">
@@ -76,6 +79,7 @@
             ${o.rejectReason ? `<div><b>سبب الرفض:</b> ${esc(o.rejectReason)}</div>` : ''}
             ${o.images ? `<div><b>الصفحات:</b> ${o.images} من ${o.total || 10}${o.coverStatus ? ` — <b>الغلاف:</b> ${{ done: '✅ جاهز', pending: '⏳ بيتلوّن', failed: '❌ فشل', off: 'مش متفعّل' }[o.coverStatus] || o.coverStatus}` : ''}</div>` : ''}
             ${o.status === 'failed' && o.error ? `<div style="color:#c0392b"><b>المشكلة:</b> ${esc(o.error)}</div>` : ''}
+            ${rvLine(o.review)}
             <div class="hint" style="font-size:12px">${o.id}${o.generator === 'server' ? ' — اترسم من السيرفر' : ''}</div>
           </div>
           <div class="acts">
@@ -85,12 +89,16 @@
             ${o.status === 'failed' || (['paid', 'processing'].includes(o.status) && o.dispatchedAt && Date.now() - new Date(o.dispatchedAt) > 15 * 60000) ? `<button class="btn small" data-a="resume" data-id="${o.id}">🔁 كمّل الرسم</button>` : ''}
             ${o.status === 'ready' ? `<button class="chip" data-a="redo" data-id="${o.id}">🖌️ أعد رسم صفحة</button>` : ''}
             ${o.status === 'ready' ? `<button class="chip" data-a="cover" data-id="${o.id}">🎨 ${o.coverStatus === 'done' ? 'لوّن الغلاف تاني' : o.coverStatus === 'pending' ? 'الغلاف بيتلوّن…' : 'لوّن الغلاف'}</button>` : ''}
+            ${o.status === 'ready' && waPhone(o.phone) ? `<a class="chip" style="background:#25D366;border-color:#141414;color:#fff;font-weight:700" data-thank="${o.id}" href="https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(waText(o))}" target="_blank" rel="noopener">💬 ابعت شكر على واتساب${o.thankedAt ? ' (اتبعت ✔)' : ''}</a>` : ''}
+            ${o.status === 'ready' ? `<button class="chip" data-copy="${esc(o.reviewUrl)}">🔗 انسخ لينك التقييم</button>` : ''}
             <a class="chip" href="${o.orderUrl}" target="_blank">صفحة الطلب</a>
           </div>
         </div>
       </div>`;
     }).join('');
     $('list').querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => act(b.dataset.a, b.dataset.id, b)));
+    $('list').querySelectorAll('[data-thank]').forEach((a) => (a.onclick = () => { api(`/api/admin/orders/${a.dataset.thank}/thanked`, { method: 'POST', body: '{}' }).then(load).catch(() => {}); }));
+    $('list').querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).then(() => { b.textContent = 'اتنسخ ✅'; }); }));
   }
 
   async function act(a, id, btn) {

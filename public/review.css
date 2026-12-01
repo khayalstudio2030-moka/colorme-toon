@@ -1,0 +1,22 @@
+.rv{ text-align:right }
+.rv h2{ text-align:center }
+.rv .intro{ text-align:center; color:var(--muted); margin:4px 0 22px }
+.rv .q{ border:2px solid var(--line); border-radius:18px; padding:16px 18px; margin:0 0 14px; background:#fff }
+.rv .q > b{ display:block; font-family:'Baloo Bhaijaan 2','Tajawal',sans-serif; font-size:18px; margin-bottom:10px }
+.rv .q > b i{ color:var(--orange); font-style:normal }
+.rv .q.missing{ border-color:#e74c3c; background:#fff6f5 }
+.stars{ display:flex; gap:6px; direction:ltr; justify-content:flex-end }
+.stars button{ font-size:36px; line-height:1; background:none; border:0; cursor:pointer; padding:2px; filter:grayscale(1) opacity(.35); transition:transform .12s }
+.stars button.on{ filter:none }
+.stars button:hover{ transform:scale(1.15) }
+.opts{ display:flex; flex-wrap:wrap; gap:10px }
+.opts .chip{ font-size:16px; padding:9px 18px }
+.pages{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; max-height:420px; overflow:auto; padding:4px }
+.pages button{ border:3px solid var(--line); border-radius:14px; background:#fff; padding:4px; cursor:pointer; font:inherit; font-size:13px; font-weight:700 }
+.pages button img{ width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:9px; display:block; margin-bottom:3px; background:#f6f2ea }
+.pages button.on{ border-color:var(--ink); background:var(--orange); box-shadow:3px 3px 0 var(--ink) }
+.rv textarea{ width:100%; min-height:110px; resize:vertical }
+.rv .consent{ display:flex; gap:10px; align-items:flex-start; cursor:pointer }
+.rv .send{ width:100%; margin-top:8px; font-size:20px }
+.rv .err{ color:#c0392b; font-weight:700; text-align:center; min-height:24px; margin-top:8px }
+.rv .done{ text-align:center }

@@ -60,6 +60,7 @@ const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.
             : `<a class="btn" href="${o.pdfUrl}">📕 حمّل الكتاب PDF</a>`}
           <a class="btn alt small" href="${o.zipUrl}">🗂️ الصور (ZIP)</a>
         </div>
+        <p class="hint" style="margin-top:12px">خلص التلوين؟ <a href="/review.html?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(new URLSearchParams(location.search).get('t') || '')}"><b>قوليلنا رأيك في الكتاب ⭐</b></a></p>
         <div class="gallery">${o.coverUrl ? `<a href="${o.coverUrl}" target="_blank" class="cover-card"><img src="${o.coverUrl}" alt="غلاف الكتاب"/><span>🎨 الغلاف</span></a>` : ''}${o.images.map((u, i) =>
           `<a href="${u}" download="page-${i + 1}" target="_blank"><img src="${u}" alt="صفحة ${i + 1}" loading="lazy"/><span>صفحة ${i + 1}</span></a>`).join('')}</div>`;
       if (o.coverStatus === 'pending') timer = setTimeout(load, 4000);
