@@ -217,6 +217,7 @@ function publicOrder(o) {
     pdfUrl: o.status === 'ready' ? `/api/orders/${o.id}/pdf?t=${o.accessToken}` : null,
     coverUrl: o.cover ? `/files/cover/${o.id}?t=${o.accessToken}` : null,
     coverStatus: o.coverStatus || null,
+    review: o.review || null,
   };
 }
 
@@ -339,6 +340,36 @@ app.post('/api/orders/:id/receipt', (req, res) => {
   });
 });
 
+// ---------- تقييم العميل (من 1 ديسمبر 2026) ----------
+const REVIEW_OPTS = { likeness: ['أوي', 'شوية', 'مش شبهه'], enjoyed: ['آه جداً', 'لسه', 'مش أوي'], recommend: ['آه', 'يمكن', 'لأ'] };
+app.post('/api/orders/:id/review', (req, res) => {
+  const o = authOrder(req, res); if (!o) return;
+  if (o.status !== 'ready') return res.status(400).json({ error: 'التقييم بيتفتح بعد ما الكتاب يجهز' });
+  const b = req.body || {};
+  const rating = Number(b.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'اختار عدد النجوم الأول ⭐' });
+  const pick = (k) => (REVIEW_OPTS[k].includes(b[k]) ? b[k] : null);
+  const likeness = pick('likeness'), enjoyed = pick('enjoyed'), recommend = pick('recommend');
+  if (!likeness || !enjoyed || !recommend) return res.status(400).json({ error: 'جاوب على كل الأسئلة اللي عليها نجمة' });
+  const fav = Number(b.favPage);
+  const favPage = Number.isInteger(fav) && fav >= 0 && fav <= books.pageCount(o) ? fav : null; // 0 = الغلاف
+  const comment = String(b.comment || '').replace(/\s+$/g, '').slice(0, 1000);
+  const publishOk = b.publishOk === true;
+  const firstTime = !o.review;
+  const review = { rating, likeness, enjoyed, recommend, favPage, comment, publishOk, at: new Date().toISOString() };
+  store.update(o.id, { review });
+  notify.notifyAdmin([
+    `⭐ تقييم ${firstTime ? 'جديد' : 'متعدّل'}: ${'⭐'.repeat(rating)} (${rating}/5)`,
+    `${o.childName}${o.parentName ? ' — ' + o.parentName : ''}`,
+    `الشبه: ${likeness} · انبسط: ${enjoyed} · يرشّحنا: ${recommend}`,
+    favPage != null ? `أكتر صفحة عجبتهم: ${favPage === 0 ? 'الغلاف' : 'صفحة ' + favPage}` : '',
+    comment ? `«${comment}»` : '',
+    publishOk ? '✅ موافق ننشر رأيه' : '🔒 مش موافق على النشر',
+    `${BASE_URL}/admin.html`,
+  ].filter(Boolean).join('\n'));
+  res.json({ ok: true, review });
+});
+
 // ---------- لوحة الأدمن ----------
 const isAdmin = (req) => safeEq(req.get('x-admin-key') || req.query.key, ADMIN_KEY);
 
@@ -352,8 +383,16 @@ app.get('/api/admin/orders', (req, res) => {
       price: o.price, paymentMethod: o.paymentMethod, senderInfo: o.senderInfo, receiptAt: o.receiptAt,
       hasReceipt: !!o.receiptFile, adminFree: !!o.adminFree, coverStatus: o.coverStatus || null, createdAt: o.createdAt, images: (o.images || []).length, rejectReason: o.rejectReason, error: o.error || o.dispatchError || null, generator: o.generator || null, dispatchedAt: o.dispatchedAt || null,
       orderUrl: `/order.html?id=${o.id}&t=${o.accessToken}`,
+      reviewUrl: `${BASE_URL}/review.html?id=${o.id}&t=${o.accessToken}`, review: o.review || null, thankedAt: o.thankedAt || null,
     }));
   res.json({ paymentMode: PAYMENT_MODE, generator: GENERATOR(), whatsapp: { configured: notify.configured(), phone: notify.PHONE, channels: notify.channels() }, orders: list });
+});
+
+app.post('/api/admin/orders/:id/thanked', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ error: 'المفتاح غلط' });
+  const o = store.get(req.params.id); if (!o) return res.status(404).json({ error: 'الطلب مش موجود' });
+  store.update(o.id, { thankedAt: new Date().toISOString() });
+  res.json({ ok: true });
 });
 
 // ---------- عدّاد الزيارات ----------
