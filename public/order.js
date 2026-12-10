@@ -1,5 +1,4 @@
 (() => {
-const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.test(navigator.userAgent);
   const q = new URLSearchParams(location.search);
   const id = q.get('id'), t = q.get('t');
   const box = document.getElementById('box');
@@ -45,22 +44,23 @@ const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.
       box.innerHTML = `<img class="mascot" src="/img/step-interests.png" alt=""/><h2>بنرسم صفحات ${name} دلوقتي!</h2>
         <p class="hint">ده بياخد كام دقيقة. سيب الصفحة مفتوحة أو ارجعلها بعدين بنفس اللينك.</p>
         <div class="progress"><i></i></div>
-        ${o.images.length ? `<p class="hint">خلص ${o.images.length} من ${o.total || 10}</p>` : ''}`;
+        ${o.images.length ? `<p class="hint">خلص ${o.images.length} من 10</p>` : ''}`;
       timer = setTimeout(load, 5000);
+    } else if (o.status === 'ready' && o.format === 'print') {
+      box.innerHTML = `<img class="mascot" src="/img/step-download.png" alt=""/><h2>كتاب ${name} جاهز للطباعة! 📖</h2>
+        <p class="hint">هنطبعه ونشحنه لعنوانك، وهنكلمك على الموبايل نأكد معاك مصاريف الشحن وميعاد التوصيل.</p>
+        <div class="gallery">${o.coverUrl ? `<span class="cover-card"><img src="${o.coverUrl}" alt="غلاف الكتاب"/><span>🎨 الغلاف</span></span>` : ''}${o.images.map((u, i) =>
+          `<span><img src="${u}" alt="صفحة ${i + 1}" loading="lazy"/><span>صفحة ${i + 1}</span></span>`).join('')}</div>`;
+      if (o.coverStatus === 'pending') timer = setTimeout(load, 4000);
     } else if (o.status === 'ready') {
       box.innerHTML = `<img class="mascot" src="/img/step-download.png" alt=""/><h2>كتاب تلوين ${name} جاهز!</h2>
         <p class="hint">اطبع الكتاب على ورق A4 وسيب ${name} يلوّن 🎨</p>
-        ${IN_APP ? `<div class="hint" style="background:#FFF4EC;border:3px solid #141414;border-radius:16px;padding:12px 14px;margin:10px 0;line-height:1.8">
-          📲 إنت فاتح الصفحة من جوه فيسبوك أو إنستجرام، والتحميل ساعات مابيشتغلش هنا.<br>
-          دوس <b>${/iphone|ipad|ipod/i.test(navigator.userAgent) ? '⋯' : '⋮'}</b> فوق واختار <b>«فتح في المتصفح»</b>، أو انسخ اللينك وافتحه في Chrome أو Safari.
-          <br><button type="button" class="btn alt small" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).then(()=>{this.textContent='اتنسخ ✅'})">📋 انسخ لينك الصفحة</button></div>` : ''}
         <div class="dl-row">
           ${o.coverStatus === 'pending'
             ? '<span class="btn is-wait" aria-disabled="true">🖍️ بنلوّن الغلاف… ثواني</span>'
             : `<a class="btn" href="${o.pdfUrl}">📕 حمّل الكتاب PDF</a>`}
           <a class="btn alt small" href="${o.zipUrl}">🗂️ الصور (ZIP)</a>
         </div>
-        <p class="hint" style="margin-top:12px">خلص التلوين؟ <a href="/review.html?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(new URLSearchParams(location.search).get('t') || '')}"><b>قوليلنا رأيك في الكتاب ⭐</b></a></p>
         <div class="gallery">${o.coverUrl ? `<a href="${o.coverUrl}" target="_blank" class="cover-card"><img src="${o.coverUrl}" alt="غلاف الكتاب"/><span>🎨 الغلاف</span></a>` : ''}${o.images.map((u, i) =>
           `<a href="${u}" download="page-${i + 1}" target="_blank"><img src="${u}" alt="صفحة ${i + 1}" loading="lazy"/><span>صفحة ${i + 1}</span></a>`).join('')}</div>`;
       if (o.coverStatus === 'pending') timer = setTimeout(load, 4000);
@@ -120,7 +120,7 @@ const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok/i.
         const r = await fetch(`/api/orders/${encodeURIComponent(id)}/receipt?t=${encodeURIComponent(t)}`, { method: 'POST', body: fd });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'حصلت مشكلة');
-        if (window.track) window.track('receipt_uploaded', { value: Number(o.price) || 199, currency: 'EGP' });
+        if (window.track) window.track('receipt_uploaded', { value: Number(o.price) || 99, currency: 'EGP' });
         show(d);
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'ابعت الإيصال ✅'; }
     };

@@ -10,10 +10,6 @@
     '🐱 قطة', '🐶 كلب', '🐰 أرنب', '🐎 حصان', '🦜 ببغاء', '🐧 بطريق', '🐬 دولفين', '🦁 أسد', '🐢 سلحفاة',
     '🦆 بطة', '🐘 فيل', '🐟 سمكة', '🦋 فراشة', '🐼 باندا', '🦒 زرافة', '🐒 قرد', '🦖 ديناصور', '🦄 يونيكورن',
   ];
-  const HABITS = [
-    '🦷 غسيل السنان', '🌙 النوم بدري', '📵 قفل الموبايل', '🧸 ترتيب اللعب', '🥦 الأكل الصحي', '🧼 غسيل الإيدين',
-    '🍽️ مساعدة ماما', '✏️ المذاكرة', '📚 القراءة', '🌸 الأدب', '🤝 المشاركة', '💧 شرب الماية', '🤸 الرياضة', '👟 يلبس لوحده', '🛁 الاستحمام',
-  ];
   const strip = (s) => s.replace(/^[\p{Extended_Pictographic}\u200d\ufe0f\s]+/u, '').trim();
   let animal = '';
   const MAX = 10;
@@ -30,6 +26,8 @@
       $('go').textContent = 'اعمل الكتاب مجاناً 🚀';
     } else {
       $('price').textContent = c.price;
+      if (c.printPrice != null) { $('printPrice').textContent = c.printPrice; $('fmtPrintPrice').textContent = c.printPrice; }
+      $('fmtPdfPrice').textContent = c.price;
       if (c.paymentMode === 'mock') $('go').textContent = 'ادفع واعمل الكتاب (دفع تجريبي) 🚀';
       if (c.paymentMode === 'manual') $('go').textContent = 'كمّل للدفع (إنستاباي / محفظة) 🚀';
     }
@@ -41,6 +39,20 @@
       document.body.prepend(bar);
     }
   }).catch(() => {});
+
+  // نسخة PDF ولا مطبوعة
+  const fmtVal = () => (document.querySelector('input[name=format]:checked') || {}).value || 'pdf';
+  function syncFormat() {
+    const print = fmtVal() === 'print';
+    $('shipBox').style.display = print ? '' : 'none';
+    $('printHint').style.display = print ? '' : 'none';
+    $('phoneOpt').textContent = print ? '(مطلوب عشان الشحن)' : '(اختياري)';
+  }
+  document.querySelectorAll('input[name=format]').forEach((r) => r.addEventListener('change', () => {
+    syncFormat();
+    if (window.track) window.track('format_' + fmtVal(), {}, true);
+  }));
+  syncFormat();
 
   // الاهتمامات
   const chips = $('chips');
@@ -68,33 +80,6 @@
   $('addInterest').onclick = addCustom;
   $('customInterest').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } });
 
-  // نوع الكتاب
-  const habitSel = new Set();
-  const hchips = $('habitChips');
-  function renderHabits() {
-    hchips.innerHTML = '';
-    for (const label of HABITS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip' + (habitSel.has(label) ? ' on' : '');
-      b.textContent = label;
-      b.onclick = () => { if (habitSel.has(label)) habitSel.delete(label); else if (habitSel.size < MAX) habitSel.add(label); renderHabits(); };
-      hchips.appendChild(b);
-    }
-  }
-  renderHabits();
-  const bookType = () => (document.querySelector('input[name=bookType]:checked') || {}).value || 'hobbies';
-  function syncType() {
-    const t = bookType();
-    $('secHobbies').hidden = t !== 'hobbies';
-    $('secHabits').hidden = t !== 'habits';
-    $('secLetters').hidden = t !== 'letters';
-  }
-  document.querySelectorAll('input[name=bookType]').forEach((r) => r.addEventListener('change', () => { syncType(); if (window.track) window.track('book_type_' + bookType(), {}, true); }));
-  try { const q = new URLSearchParams(location.search).get('book'); const r = q && document.querySelector(`input[name=bookType][value="${q}"]`); if (r) r.checked = true; } catch {}
-  try { const q = new URLSearchParams(location.search).get('set'); const r = q && document.querySelector(`input[name=lettersSet][value="${q}"]`); if (r) r.checked = true; } catch {}
-  syncType();
-
   // الحيوان المفضل (اختيار واحد)
   const achips = $('animalChips');
   function renderAnimals() {
@@ -118,37 +103,11 @@
   $('addAnimal').onclick = addAnimal;
   $('customAnimal').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addAnimal(); } });
 
-  // الموبايل: اعرض أكتر في الهوايات والحيوانات
-  document.querySelectorAll('.more-chips').forEach((b) => (b.onclick = () => { $(b.dataset.for).classList.remove('collapsed'); b.classList.add('gone'); }));
-
-  // الزرار الثابت تحت: يختفي لما الفورم يظهر
-  const sticky = $('stickyCta'), orderSec = $('order');
-  // وكمان يختفي في أول الصفحة طول ما زرار «اعمل كتاب لطفلك» اللي فوق باين (عشان مايبقاش فيه زرارين ورا بعض)
-  const heroCta = document.querySelector('.hero-cta');
-  if (sticky && orderSec && 'IntersectionObserver' in window) {
-    let atOrder = false, heroOn = !!heroCta;
-    const upd = () => sticky.classList.toggle('hide', atOrder || heroOn);
-    new IntersectionObserver((es) => es.forEach((e) => { atOrder = e.isIntersecting || e.boundingClientRect.top < 0; upd(); })).observe(orderSec);
-    if (heroCta) new IntersectionObserver((es) => es.forEach((e) => { heroOn = e.isIntersecting; upd(); })).observe(heroCta);
-    upd();
-  }
-
   // الصورة
   const drop = $('drop'), photo = $('photo');
-  const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   photo.addEventListener('change', () => {
     const f = photo.files[0];
-    $('err').textContent = '';
     if (!f) return drop.classList.remove('has');
-    // نرفض الملف على طول لو مش صورة مدعومة أو أكبر من 10 ميجا (بدل ما نستنى لحد الإرسال)
-    const bad = !OK_TYPES.includes(f.type) ? 'نوع الصورة لازم يكون JPG أو PNG أو WEBP (لو صورة آيفون، ابعتها سكرين شوت)'
-      : f.size > 10 * 1024 * 1024 ? 'الصورة أكبر من 10 ميجا' : '';
-    if (bad) {
-      photo.value = ''; drop.classList.remove('has'); $('pimg').removeAttribute('src');
-      $('err').textContent = bad;
-      $('err').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
     $('pimg').src = URL.createObjectURL(f);
     drop.classList.add('has');
     if (window.track) window.track('photo_added', {}, true);
@@ -168,16 +127,15 @@
     if (!f) return fail('ارفع صورة الطفل الأول');
     if (f.size > 10 * 1024 * 1024) return fail('الصورة أكبر من 10 ميجا');
     if (!$('childName').value.trim()) return fail('اكتب اسم الطفل');
-    const t = bookType();
-    const g0 = document.querySelector('input[name=childGender]:checked');
-    if (t === 'hobbies' && !selected.size) return fail('اختار حاجة واحدة على الأقل بيحبها');
-    if (t === 'habits' && !habitSel.size) return fail('اختار عادة واحدة على الأقل');
-    if (t === 'habits' && !g0) return fail('اختار ولد ولا بنت (عشان الجمل اللي في الكتاب)');
+    if (!selected.size) return fail('اختار حاجة واحدة على الأقل بيحبها');
     if (!adminKey && !$('parentName').value.trim()) return fail('اكتب اسمك');
     const em = $('email').value.trim();
     if (!(adminKey && !em) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('الإيميل مش صحيح');
-    const ph = $('phone').value.replace(/[\s\-()]/g, '');
-    if (ph && !/^(\+?20|0020)?0?1[0125]\d{8}$/.test(ph)) return fail('رقم الموبايل مش صحيح (مثلاً 01012345678)');
+    if (fmtVal() === 'print' && !adminKey) {
+      if (!$('governorate').value) return fail('اختار المحافظة');
+      if ($('address').value.trim().length < 8) return fail('اكتب العنوان بالتفصيل (الشارع والمنطقة ورقم العمارة)');
+      if (!/^[0-9+\s-]{10,20}$/.test($('phone').value.trim())) return fail('اكتب رقم موبايل صحيح عشان المندوب يكلمك');
+    }
     if (!$('consent').checked) return fail('لازم توافق على استخدام الصورة');
 
     const fd = new FormData();
@@ -186,14 +144,11 @@
     const g = document.querySelector('input[name=childGender]:checked');
     if (g) fd.append('childGender', g.value);
     // نشيل الإيموجي قبل ما نبعت
-    fd.append('bookType', t);
-    if (t === 'hobbies') {
-      fd.append('interests', JSON.stringify([...selected].map(strip)));
-      if (animal) fd.append('favoriteAnimal', animal);
-    }
-    if (t === 'habits') fd.append('habits', JSON.stringify([...habitSel].map(strip)));
-    if (t === 'letters') fd.append('lettersSet', (document.querySelector('input[name=lettersSet]:checked') || {}).value || 'ar');
+    fd.append('interests', JSON.stringify([...selected].map(strip)));
+    if (animal) fd.append('favoriteAnimal', animal);
     fd.append('consent', 'true');
+    fd.append('format', fmtVal());
+    if (fmtVal() === 'print') { fd.append('governorate', $('governorate').value); fd.append('address', $('address').value.trim()); }
     if (adminKey) fd.append('adminFree', 'true');
 
     const btn = $('go'); const txt = btn.textContent;
@@ -202,7 +157,7 @@
       const r = await fetch('/api/orders', { method: 'POST', body: fd, headers: adminKey ? { 'x-admin-key': adminKey } : {} });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'حصلت مشكلة');
-      if (window.track && !adminKey) window.track('begin_checkout', { value: Number($('price').textContent) || 199, currency: 'EGP' });
+      if (window.track && !adminKey) window.track('begin_checkout', { value: Number(fmtVal() === 'print' ? $('printPrice').textContent : $('price').textContent) || 99, currency: 'EGP' });
       setTimeout(() => { location.href = d.redirect; }, 400);
     } catch (ex) {
       fail(ex.message);
