@@ -8,13 +8,13 @@ const path = require('path');
 const store = require('./lib/store');
 const paymob = require('./lib/paymob');
 const notify = require('./lib/notify');
-const stats = require('./lib/stats');
 const coverGen = require('./lib/cover');
 const { buildBook } = require('./lib/book');
 
 const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
-const PRICE_EGP = Number(process.env.PRICE_EGP || 199);
+const PRICE_EGP = Number(process.env.PRICE_EGP || 99);              // سعر نسخة الـ PDF
+const PRINT_PRICE_EGP = Number(process.env.PRINT_PRICE_EGP || 119); // سعر النسخة المطبوعة (الشحن بره السعر)
 // manual = إنستاباي/محفظة + مراجعة الإيصال · paymob = دفع أوتوماتيك · mock = تجريبي · free = مجاني
 const PAYMENT_MODE = ['paymob', 'free', 'manual'].includes(process.env.PAYMENT_MODE) ? process.env.PAYMENT_MODE : 'mock';
 const MANUAL_PAY = {
@@ -46,55 +46,6 @@ app.use((req, res, next) => {
     return res.redirect(301, `https://${CANON}${req.originalUrl}`);
   }
   next();
-});
-// لينكات مباشرة لكل نوع كتاب (للبوستات والإعلانات): بتفتح الفورم على النوع ده على طول
-const BOOK_LINKS = {
-  '/hobbies': 'book=hobbies', '/habits': 'book=habits',
-  '/arabic': 'book=letters&set=ar', '/abc': 'book=letters&set=en',
-  '/numbers': 'book=letters&set=num_ar', '/numbers-en': 'book=letters&set=num_en',
-};
-// معاينة اللينك (فيسبوك/واتساب/لينكد إن) مختلفة لكل نوع كتاب: نفس index.html بس بعنوان ووصف وصورة القسم
-const SITE = 'https://colormetoon.com';
-const BOOK_META = {
-  habits: { url: '/habits', img: '/img/og/og-habits.jpg', title: 'كتاب العادات الحلوة — طفلك بطل كل صفحة | ColorMe Toon',
-    desc: '10 صفحات تلوين بشكل طفلك وهو بيعمل العادات الحلوة، وتحت كل صفحة جملة باسمه. انتي بتختاري لحد 10 عادات. PDF بـ 199 جنيه.' },
-  ar: { url: '/arabic', img: '/img/og/og-ar.jpg', title: 'حروفي العربي — 28 صفحة تلوين بطلها طفلك | ColorMe Toon',
-    desc: 'من أ لـ ي: كل صفحة فيها الحرف مفرّغ وكلمة بتبدأ بيه، وطفلك مرسوم كرتون من صورته. PDF يتطبع في البيت بـ 199 جنيه.' },
-  en: { url: '/abc', img: '/img/og/og-en.jpg', title: 'My ABC — 26 صفحة تلوين بطلها طفلك | ColorMe Toon',
-    desc: 'من A لـ Z: كل صفحة فيها الحرف الإنجليزي وكلمة بتبدأ بيه (Apple … Zebra)، وطفلك بطل الرسمة. PDF بـ 199 جنيه.' },
-  num_ar: { url: '/numbers', img: '/img/og/og-num_ar.jpg', title: 'أرقامي — 10 صفحات تلوين للأرقام بطلها طفلك | ColorMe Toon',
-    desc: 'من 1 لـ 10: الرقم واسمه (واحد … عشرة)، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
-  num_en: { url: '/numbers-en', img: '/img/og/og-num_en.jpg', title: 'My Numbers — الأرقام بالإنجليزي وطفلك بطلها | ColorMe Toon',
-    desc: 'One to Ten: الرقم واسمه بالإنجليزي، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
-};
-const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-let INDEX_HTML = null;
-function bookMetaKey(q) {
-  if (q.book === 'habits') return 'habits';
-  if (q.book === 'letters') { const s = q.set === 'num' ? 'num_ar' : String(q.set || 'ar'); return BOOK_META[s] ? s : 'ar'; }
-  return null;
-}
-app.get('/', (req, res, next) => {
-  const k = bookMetaKey(req.query);
-  if (!k) return next();
-  try { if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8'); } catch (e) { return next(); }
-  const m = BOOK_META[k], img = SITE + m.img, url = SITE + m.url;
-  const set = (re, val) => { html = html.replace(re, (all, a, b) => a + esc(val) + b); };
-  let html = INDEX_HTML.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`);
-  set(/(<meta name="description" content=")[^"]*(")/, m.desc);
-  set(/(<meta property="og:title" content=")[^"]*(")/, m.title);
-  set(/(<meta property="og:description" content=")[^"]*(")/, m.desc);
-  set(/(<meta property="og:image" content=")[^"]*(")/, img);
-  set(/(<meta property="og:url" content=")[^"]*(")/, url);
-  set(/(<meta property="og:image:alt" content=")[^"]*(")/, m.title);
-  set(/(<meta name="twitter:title" content=")[^"]*(")/, m.title);
-  set(/(<meta name="twitter:description" content=")[^"]*(")/, m.desc);
-  set(/(<meta name="twitter:image" content=")[^"]*(")/, img);
-  res.set('Cache-Control', 'no-cache').type('html').send(html);
-});
-app.get(Object.keys(BOOK_LINKS), (req, res) => {
-  const extra = new URLSearchParams(req.query).toString();
-  res.redirect(302, `/?${BOOK_LINKS[req.path]}${extra ? '&' + extra : ''}#order`);
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -129,27 +80,7 @@ const uploadReceipt = multer({
 // ---------- برومبتات الصفحات (lib/prompts.js) ----------
 const { buildPrompts: buildPagePrompts, STYLE } = require('./lib/prompts');
 const pagesGen = require('./lib/pages');
-const books = require('./lib/books');
-const { composePage } = require('./lib/compose');
-// صفحة الحروف/الأرقام النهائية (بالحرف فوق والكلمة تحت) — بتتعمل مرة وتتحفظ، وتتعاد لو الرسمة اتغيّرت
-function finalPage(o, i) {
-  const name = (o.images || [])[i];
-  if (!name) return null;
-  const raw = path.join(RESULTS, o.id, name);
-  if (o.bookType !== 'letters' || !fs.existsSync(raw)) return raw;
-  const out = path.join(RESULTS, o.id, `final-v2-${String(i + 1).padStart(2, '0')}.png`); // v2: كلمات الأرقام أكبر
-  try {
-    const g = path.join(__dirname, 'assets', 'glyphs', `${books.setKey(o)}-${String(i + 1).padStart(2, '0')}-word.png`);
-    const newest = Math.max(fs.statSync(raw).mtimeMs, fs.existsSync(g) ? fs.statSync(g).mtimeMs : 0);
-    if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < newest) {
-      const buf = composePage(raw, books.setKey(o), i + 1);
-      if (!buf) return raw;
-      fs.writeFileSync(out, buf);
-    }
-    return out;
-  } catch (e) { console.error('[compose]', o.id, i + 1, e.message); return raw; }
-}
-const buildPrompts = (order) => { const bp = books.bookPages(order); return bp ? bp.map((p) => p.prompt) : buildPagePrompts(order, IMAGES_COUNT); };
+const buildPrompts = (order) => buildPagePrompts(order, IMAGES_COUNT);
 
 // ---------- إرسال الطلب للأتمتة ----------
 // مين بيرسم الصفحات: GENERATOR=server (السيرفر نفسه بيكلّم Gemini) أو n8n (الافتراضي)
@@ -165,7 +96,7 @@ async function dispatchToAutomation(order) {
     interests: order.interests,
     favoriteAnimal: order.favoriteAnimal,
     notes: order.notes,
-    imagesCount: books.pageCount(order),
+    imagesCount: IMAGES_COUNT,
     style: STYLE,
     suggestedPrompts: buildPrompts(order),
     callbackUrl: `${BASE_URL}/api/automation/callback`,
@@ -207,17 +138,15 @@ function publicOrder(o) {
     createdAt: o.createdAt,
     paymentMode: PAYMENT_MODE,
     price: o.price,
+    format: o.format || 'pdf',
     manualPay: PAYMENT_MODE === 'manual' ? MANUAL_PAY : undefined,
     rejectReason: o.status === 'payment_rejected' ? o.rejectReason || '' : undefined,
-    bookType: o.bookType || 'hobbies',
-    bookLabel: books.bookLabel(o),
-    total: books.pageCount(o),
     images: (o.images || []).map((_, i) => `/files/result/${o.id}/${i}?t=${o.accessToken}`),
-    zipUrl: o.status === 'ready' ? `/api/orders/${o.id}/zip?t=${o.accessToken}` : null,
-    pdfUrl: o.status === 'ready' ? `/api/orders/${o.id}/pdf?t=${o.accessToken}` : null,
+    // النسخة المطبوعة بتتشحن للعميل، فمفيش تحميل PDF/ZIP في صفحته (الأدمن بياخد الملفات من لوحة الطلبات)
+    zipUrl: o.status === 'ready' && o.format !== 'print' ? `/api/orders/${o.id}/zip?t=${o.accessToken}` : null,
+    pdfUrl: o.status === 'ready' && o.format !== 'print' ? `/api/orders/${o.id}/pdf?t=${o.accessToken}` : null,
     coverUrl: o.cover ? `/files/cover/${o.id}?t=${o.accessToken}` : null,
     coverStatus: o.coverStatus || null,
-    review: o.review || null,
   };
 }
 
@@ -228,7 +157,7 @@ function authOrder(req, res) {
 }
 
 // ---------- API ----------
-app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
+app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, printPrice: PAYMENT_MODE === 'free' ? 0 : PRINT_PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
 
 app.post('/api/orders', (req, res) => {
   uploadPhoto.single('photo')(req, res, async (err) => {
@@ -251,17 +180,24 @@ app.post('/api/orders', (req, res) => {
     if (!childName) return fail('اكتب اسم الطفل');
     if (!parentName && !adminFree) return fail('اكتب اسمك');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !(adminFree && !email)) return fail('الإيميل مش صحيح');
-    const bookType = ['habits', 'letters'].includes(b.bookType) ? b.bookType : 'hobbies';
-    const lettersSet = bookType === 'letters' ? (['ar', 'en', 'num_ar', 'num_en'].includes(b.lettersSet) ? b.lettersSet : 'ar') : undefined;
-    let habits = [];
-    try { habits = JSON.parse(b.habits || '[]'); } catch {}
-    habits = (Array.isArray(habits) ? habits : []).map((s) => String(s).trim()).filter((h) => books.HABITS[h]).slice(0, 10);
-    if (bookType === 'hobbies' && !interests.length) return fail('اختار حاجة واحدة على الأقل الطفل بيحبها');
-    if (bookType === 'habits' && !habits.length) return fail('اختار عادة واحدة على الأقل');
-    if (bookType === 'habits' && !['boy', 'girl'].includes(b.childGender)) return fail('اختار ولد ولا بنت (عشان الجمل في الكتاب)');
-    const phoneRaw = String(b.phone || '').replace(/[\s\-()]/g, '');
-    if (phoneRaw && !/^(\+?20|0020)?0?1[0125]\d{8}$/.test(phoneRaw)) return fail('رقم الموبايل مش صحيح (مثلاً 01012345678)');
+    if (!interests.length) return fail('اختار حاجة واحدة على الأقل الطفل بيحبها');
     if (b.consent !== 'true') return fail('لازم توافق على الشروط');
+
+    // نسخة PDF (الافتراضي) ولا مطبوعة — المطبوعة محتاجة عنوان وموبايل
+    const format = b.format === 'print' ? 'print' : 'pdf';
+    const phone = String(b.phone || '').trim().slice(0, 20);
+    let shipTo = null;
+    if (format === 'print') {
+      shipTo = {
+        governorate: String(b.governorate || '').trim().slice(0, 40),
+        address: String(b.address || '').trim().slice(0, 250),
+      };
+      if (!adminFree) {
+        if (!shipTo.governorate) return fail('اختار المحافظة');
+        if (shipTo.address.length < 8) return fail('اكتب العنوان بالتفصيل (الشارع والمنطقة ورقم العمارة)');
+        if (!/^[0-9+\s-]{10,20}$/.test(phone)) return fail('اكتب رقم موبايل صحيح عشان المندوب يكلمك');
+      }
+    }
 
     const order = store.create({
       id: 'ord_' + rnd(6),
@@ -271,18 +207,17 @@ app.post('/api/orders', (req, res) => {
       childName,
       childAge: Number(b.childAge) > 0 && Number(b.childAge) < 18 ? Number(b.childAge) : null,
       childGender: ['boy', 'girl'].includes(b.childGender) ? b.childGender : null,
-      bookType,
-      lettersSet,
-      habits: bookType === 'habits' ? habits : undefined,
-      interests: bookType === 'hobbies' ? interests : [],
-      favoriteAnimal: bookType !== 'hobbies' ? '' : String(b.favoriteAnimal || '').trim().slice(0, 40),
+      interests,
+      favoriteAnimal: String(b.favoriteAnimal || '').trim().slice(0, 40),
       notes: String(b.notes || '').trim().slice(0, 300),
       parentName,
       email,
-      phone: String(b.phone || '').trim().slice(0, 20),
+      phone,
+      format,
+      shipTo,
       photoFile: req.file.filename,
       images: [],
-      price: PAYMENT_MODE === 'free' || adminFree ? 0 : PRICE_EGP,
+      price: PAYMENT_MODE === 'free' || adminFree ? 0 : (format === 'print' ? PRINT_PRICE_EGP : PRICE_EGP),
       adminFree: adminFree || undefined,
       createdAt: new Date().toISOString(),
     });
@@ -293,7 +228,7 @@ app.post('/api/orders', (req, res) => {
     if (PAYMENT_MODE === 'mock' || PAYMENT_MODE === 'manual') return res.json({ orderId: order.id, redirect: orderPage });
 
     try {
-      const checkoutUrl = await paymob.createCheckout({ order, priceEgp: PRICE_EGP, baseUrl: BASE_URL });
+      const checkoutUrl = await paymob.createCheckout({ order, priceEgp: order.price, baseUrl: BASE_URL });
       res.json({ orderId: order.id, redirect: checkoutUrl });
     } catch (e) {
       console.error(e.message);
@@ -332,42 +267,13 @@ app.post('/api/orders/:id/receipt', (req, res) => {
       '🧾 إيصال دفع جديد — ColorMe Toon',
       `الطفل: ${updated.childName}`,
       `ولي الأمر: ${updated.parentName || '-'} ${updated.phone ? '(' + updated.phone + ')' : ''}`,
+      updated.format === 'print' ? `📦 نسخة مطبوعة — ${updated.shipTo ? updated.shipTo.governorate + ' — ' + updated.shipTo.address : ''}` : '📱 نسخة PDF',
       `المبلغ: ${updated.price} جنيه — ${updated.paymentMethod === 'wallet' ? 'محفظة' : 'إنستاباي'}`,
       updated.senderInfo ? `حوّل من: ${updated.senderInfo}` : '',
       `راجعه: ${BASE_URL}/admin.html`,
     ].filter(Boolean).join('\n'));
     res.json(publicOrder(updated));
   });
-});
-
-// ---------- تقييم العميل (من 1 ديسمبر 2026) ----------
-const REVIEW_OPTS = { likeness: ['أوي', 'شوية', 'مش شبهه'], enjoyed: ['آه جداً', 'لسه', 'مش أوي'], recommend: ['آه', 'يمكن', 'لأ'] };
-app.post('/api/orders/:id/review', (req, res) => {
-  const o = authOrder(req, res); if (!o) return;
-  if (o.status !== 'ready') return res.status(400).json({ error: 'التقييم بيتفتح بعد ما الكتاب يجهز' });
-  const b = req.body || {};
-  const rating = Number(b.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'اختار عدد النجوم الأول ⭐' });
-  const pick = (k) => (REVIEW_OPTS[k].includes(b[k]) ? b[k] : null);
-  const likeness = pick('likeness'), enjoyed = pick('enjoyed'), recommend = pick('recommend');
-  if (!likeness || !enjoyed || !recommend) return res.status(400).json({ error: 'جاوب على كل الأسئلة اللي عليها نجمة' });
-  const fav = Number(b.favPage);
-  const favPage = Number.isInteger(fav) && fav >= 0 && fav <= books.pageCount(o) ? fav : null; // 0 = الغلاف
-  const comment = String(b.comment || '').replace(/\s+$/g, '').slice(0, 1000);
-  const publishOk = b.publishOk === true;
-  const firstTime = !o.review;
-  const review = { rating, likeness, enjoyed, recommend, favPage, comment, publishOk, at: new Date().toISOString() };
-  store.update(o.id, { review });
-  notify.notifyAdmin([
-    `⭐ تقييم ${firstTime ? 'جديد' : 'متعدّل'}: ${'⭐'.repeat(rating)} (${rating}/5)`,
-    `${o.childName}${o.parentName ? ' — ' + o.parentName : ''}`,
-    `الشبه: ${likeness} · انبسط: ${enjoyed} · يرشّحنا: ${recommend}`,
-    favPage != null ? `أكتر صفحة عجبتهم: ${favPage === 0 ? 'الغلاف' : 'صفحة ' + favPage}` : '',
-    comment ? `«${comment}»` : '',
-    publishOk ? '✅ موافق ننشر رأيه' : '🔒 مش موافق على النشر',
-    `${BASE_URL}/admin.html`,
-  ].filter(Boolean).join('\n'));
-  res.json({ ok: true, review });
 });
 
 // ---------- لوحة الأدمن ----------
@@ -379,48 +285,15 @@ app.get('/api/admin/orders', (req, res) => {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .slice(0, 200)
     .map((o) => ({
-      id: o.id, status: o.status, childName: o.childName, bookType: o.bookType || 'hobbies', bookLabel: books.bookLabel(o), total: books.pageCount(o), parentName: o.parentName, phone: o.phone, email: o.email,
+      id: o.id, status: o.status, childName: o.childName, parentName: o.parentName, phone: o.phone, email: o.email,
       price: o.price, paymentMethod: o.paymentMethod, senderInfo: o.senderInfo, receiptAt: o.receiptAt,
       hasReceipt: !!o.receiptFile, adminFree: !!o.adminFree, coverStatus: o.coverStatus || null, createdAt: o.createdAt, images: (o.images || []).length, rejectReason: o.rejectReason, error: o.error || o.dispatchError || null, generator: o.generator || null, dispatchedAt: o.dispatchedAt || null,
+      format: o.format || 'pdf', shipTo: o.shipTo || null,
+      pdfUrl: o.status === 'ready' ? `/api/orders/${o.id}/pdf?t=${o.accessToken}` : null,
+      zipUrl: o.status === 'ready' ? `/api/orders/${o.id}/zip?t=${o.accessToken}` : null,
       orderUrl: `/order.html?id=${o.id}&t=${o.accessToken}`,
-      reviewUrl: `${BASE_URL}/review.html?id=${o.id}&t=${o.accessToken}`, review: o.review || null, thankedAt: o.thankedAt || null,
     }));
   res.json({ paymentMode: PAYMENT_MODE, generator: GENERATOR(), whatsapp: { configured: notify.configured(), phone: notify.PHONE, channels: notify.channels() }, orders: list });
-});
-
-app.post('/api/admin/orders/:id/thanked', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ error: 'المفتاح غلط' });
-  const o = store.get(req.params.id); if (!o) return res.status(404).json({ error: 'الطلب مش موجود' });
-  store.update(o.id, { thankedAt: new Date().toISOString() });
-  res.json({ ok: true });
-});
-
-// ---------- عدّاد الزيارات ----------
-const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse/i;
-app.post('/api/t', express.text({ type: '*/*', limit: '2kb' }), (req, res) => {
-  if (!BOT_UA.test(req.get('user-agent') || '')) {
-    let b = req.body;
-    if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-    stats.record(b || {}, req.ip);
-  }
-  res.status(204).end();
-});
-
-app.get('/api/admin/stats', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ error: 'المفتاح غلط' });
-  const n = Math.min(Math.max(Number(req.query.days) || 30, 1), 90);
-  const list = stats.days(n);
-  const idx = Object.fromEntries(list.map((d, i) => [d.day, i]));
-  const ord = list.map(() => ({ created: 0, receipts: 0, ready: 0, paidCount: 0, revenue: 0, free: 0 }));
-  const at = (iso) => (iso ? idx[stats.cairoDay(new Date(iso))] : undefined);
-  for (const o of store.all()) {
-    let i = at(o.createdAt); if (i !== undefined) { ord[i].created++; if (o.adminFree) ord[i].free++; }
-    i = at(o.receiptAt); if (i !== undefined) ord[i].receipts++;
-    i = at(o.readyAt); if (i !== undefined) ord[i].ready++;
-    i = at(o.paidAt);
-    if (i !== undefined && !o.adminFree && ['paid', 'processing', 'ready', 'failed'].includes(o.status)) { ord[i].paidCount++; ord[i].revenue += Number(o.price) || 0; }
-  }
-  res.json({ since: stats.since(), days: list.map((d, i) => ({ ...d, orders: ord[i] })) });
 });
 
 app.post('/api/admin/notify-test', async (req, res) => {
@@ -531,7 +404,7 @@ app.post('/api/automation/callback', uploadResults.array('images', 20), async (r
       return name;
     });
     const images = [...existing, ...names];
-    const done = !append || images.length >= books.pageCount(o) || b.final === 'true' || b.final === true;
+    const done = !append || images.length >= IMAGES_COUNT || b.final === 'true' || b.final === true;
     const u = store.update(o.id, { images, status: done ? 'ready' : 'processing', readyAt: done ? new Date().toISOString() : null });
     if (done && !u.cover && u.coverStatus !== 'pending') makeCover(u.id);
     console.log(`[automation] الطلب ${o.id}: اتستلم ${names.length} صورة (${done ? 'جاهز' : 'لسه'})`);
@@ -614,7 +487,6 @@ async function generateOnServer(orderId) {
     if (images.length >= prompts.length) {
       const u = store.update(o.id, { images, status: 'ready', readyAt: new Date().toISOString(), error: null });
       console.log(`[pages] ${o.id}: الكتاب جاهز`);
-      if (u.bookType === 'letters') { let i = 0; const next = () => { if (i < images.length) { finalPage(u, i++); setImmediate(next); } }; setImmediate(next); }
       if (!u.cover && u.coverStatus !== 'pending') makeCover(u.id);
     } else {
       const err = errors.join(' | ').slice(0, 500);
@@ -643,8 +515,7 @@ app.post('/api/admin/orders/:id/redo-page', async (req, res) => {
   const o = store.get(req.params.id);
   const n = Number((req.body || {}).page);
   if (!o || o.status !== 'ready') return res.status(400).json({ error: 'الطلب لسه مش جاهز' });
-  const max = books.pageCount(o);
-  if (!Number.isInteger(n) || n < 1 || n > max) return res.status(400).json({ error: `رقم الصفحة لازم يكون من 1 لـ ${max}` });
+  if (!Number.isInteger(n) || n < 1 || n > IMAGES_COUNT) return res.status(400).json({ error: `رقم الصفحة لازم يكون من 1 لـ ${IMAGES_COUNT}` });
   if (!pagesGen.enabled()) return res.status(400).json({ error: 'ناقص GEMINI_API_KEY في Railway' });
   const photoPath = childPhoto(o);
   if (!photoPath) return res.status(400).json({ error: 'صورة الطفل اتمسحت (بعد 7 أيام)، مينفعش نعيد الرسم' });
@@ -695,10 +566,9 @@ app.get('/api/orders/:id/pdf', async (req, res) => {
   Object.assign(o, store.get(o.id));
   try {
     const dir = path.join(RESULTS, o.id);
-    const pages = (o.images || []).map((_, i) => finalPage(o, i)).filter((p) => p && fs.existsSync(p));
+    const pages = (o.images || []).map((n) => path.join(dir, n)).filter((p) => fs.existsSync(p));
     const coverPath = o.cover && fs.existsSync(path.join(dir, o.cover)) ? path.join(dir, o.cover) : null;
-    const bp = books.bookPages(o);
-    const pdf = await buildBook({ order: o, pages, coverPath, title: books.bookTitle(o), captions: bp && o.bookType === 'habits' ? bp.map((p) => p.caption) : null });
+    const pdf = await buildBook({ order: o, pages, coverPath });
     const safe = String(o.childName || 'book').replace(/[^\p{L}\p{N}]+/gu, '-');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="ColorMe-Toon.pdf"; filename*=UTF-8''${encodeURIComponent('كتاب-تلوين-' + safe + '.pdf')}`);
@@ -721,9 +591,9 @@ app.post('/api/admin/orders/:id/cover', (req, res) => {
 
 app.get('/files/result/:id/:n', (req, res) => {
   const o = authOrder(req, res); if (!o) return;
-  const f = finalPage(o, Number(req.params.n));
-  if (!f) return res.status(404).end();
-  res.sendFile(f);
+  const name = (o.images || [])[Number(req.params.n)];
+  if (!name) return res.status(404).end();
+  res.sendFile(path.join(RESULTS, o.id, name));
 });
 
 app.get('/api/orders/:id/zip', (req, res) => {
@@ -734,7 +604,7 @@ app.get('/api/orders/:id/zip', (req, res) => {
   zip.on('error', () => res.end());
   zip.pipe(res);
   if (o.cover && fs.existsSync(path.join(RESULTS, o.id, o.cover))) zip.file(path.join(RESULTS, o.id, o.cover), { name: '00-' + o.cover });
-  o.images.forEach((name, i) => { const f = finalPage(o, i); if (f) zip.file(f, { name: `page-${String(i + 1).padStart(2, '0')}${path.extname(f)}` }); });
+  for (const name of o.images) zip.file(path.join(RESULTS, o.id, name), { name });
   zip.finalize();
 });
 
@@ -761,9 +631,4 @@ app.listen(PORT, () => {
       generateOnServer(o.id);
     });
   }
-  // ولو كان بيلوّن غلاف وقت الـ restart، الغلاف كان بيفضل «بيتعمل» على طول — نكمّله
-  store.all().filter((o) => o.status === 'ready' && !o.cover && o.coverStatus === 'pending').forEach((o) => {
-    console.log(`[cover] بكمّل غلاف ${o.id} بعد الـ restart`);
-    makeCover(o.id);
-  });
 });
