@@ -16,6 +16,12 @@ const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const PRICE_EGP = Number(process.env.PRICE_EGP || 99);              // سعر نسخة الـ PDF
 const PRINT_PRICE_EGP = Number(process.env.PRINT_PRICE_EGP || 119); // سعر النسخة المطبوعة (الشحن بره السعر)
+// كتاب «أمسك القلم» له سعر مستقل (صفحاته بتتعمل بالكود، والتكلفة صورة غلاف واحدة)
+const PENCIL_PRICE_EGP = Number(process.env.PENCIL_PRICE_EGP || 50);
+const PENCIL_PRINT_PRICE_EGP = Number(process.env.PENCIL_PRINT_PRICE_EGP || 90);
+const priceFor = (bookType, format) => (bookType === 'pencil'
+  ? (format === 'print' ? PENCIL_PRINT_PRICE_EGP : PENCIL_PRICE_EGP)
+  : (format === 'print' ? PRINT_PRICE_EGP : PRICE_EGP));
 // manual = إنستاباي/محفظة + مراجعة الإيصال · paymob = دفع أوتوماتيك · mock = تجريبي · free = مجاني
 const PAYMENT_MODE = ['paymob', 'free', 'manual'].includes(process.env.PAYMENT_MODE) ? process.env.PAYMENT_MODE : 'mock';
 const MANUAL_PAY = {
@@ -157,6 +163,7 @@ const buildPrompts = (order) => { const bp = books.bookPages(order); return bp ?
 const GENERATOR = () => ((process.env.GENERATOR || 'n8n').trim().toLowerCase() === 'server' && pagesGen.enabled() ? 'server' : 'n8n');
 
 async function dispatchToAutomation(order) {
+  if (order.bookType === 'pencil') { generatePencil(order.id); return; } // صفحاته جاهزة: من غير رسم ولا n8n
   if (GENERATOR() === 'server') { generateOnServer(order.id); return; }
   const url = process.env.AUTOMATION_WEBHOOK_URL;
   const payload = {
@@ -230,8 +237,15 @@ function authOrder(req, res) {
   return o;
 }
 
+// صور معاينة «أمسك القلم» في قسم «شوف الكتب على الطبيعة» (متضمّنة في lib/pencil-pages.js)
+app.get('/img/books/pencil/:f', (req, res, next) => {
+  const b64 = require('./lib/pencil-pages').show[req.params.f];
+  if (!b64) return next();
+  res.set('Content-Type', 'image/webp').set('Cache-Control', 'public, max-age=86400').send(Buffer.from(b64, 'base64'));
+});
+
 // ---------- API ----------
-app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, printPrice: PAYMENT_MODE === 'free' ? 0 : PRINT_PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
+app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, printPrice: PAYMENT_MODE === 'free' ? 0 : PRINT_PRICE_EGP, pencilPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRICE_EGP, pencilPrintPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRINT_PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
 
 app.post('/api/orders', (req, res) => {
   uploadPhoto.single('photo')(req, res, async (err) => {
@@ -254,7 +268,7 @@ app.post('/api/orders', (req, res) => {
     if (!childName) return fail('اكتب اسم الطفل');
     if (!parentName && !adminFree) return fail('اكتب اسمك');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !(adminFree && !email)) return fail('الإيميل مش صحيح');
-    const bookType = ['habits', 'letters'].includes(b.bookType) ? b.bookType : 'hobbies';
+    const bookType = ['habits', 'letters', 'pencil'].includes(b.bookType) ? b.bookType : 'hobbies';
     const lettersSet = bookType === 'letters' ? (['ar', 'en', 'num_ar', 'num_en'].includes(b.lettersSet) ? b.lettersSet : 'ar') : undefined;
     let habits = [];
     try { habits = JSON.parse(b.habits || '[]'); } catch {}
@@ -302,7 +316,7 @@ app.post('/api/orders', (req, res) => {
       shipTo,
       photoFile: req.file.filename,
       images: [],
-      price: PAYMENT_MODE === 'free' || adminFree ? 0 : (format === 'print' ? PRINT_PRICE_EGP : PRICE_EGP),
+      price: PAYMENT_MODE === 'free' || adminFree ? 0 : priceFor(bookType, format),
       adminFree: adminFree || undefined,
       createdAt: new Date().toISOString(),
     });
@@ -651,6 +665,25 @@ async function generateOnServer(orderId) {
   } finally { running.delete(orderId); }
 }
 
+// كتاب «أمسك القلم»: الصفحات العشرة جاهزة في assets/pencil، بننسخها للطلب وبنعمل الغلاف (صورة واحدة بس)
+function generatePencil(orderId) {
+  const o = store.get(orderId);
+  if (!o) return;
+  try {
+    const dir = path.join(RESULTS, o.id);
+    fs.mkdirSync(dir, { recursive: true });
+    require('./lib/pencil-pages').pages.forEach((b64, i) => {
+      fs.writeFileSync(path.join(dir, `page-${String(i + 1).padStart(2, '0')}.png`), Buffer.from(b64, 'base64'));
+    });
+    const u = store.update(o.id, { images: pageFiles(dir), status: 'ready', generator: 'local', readyAt: new Date().toISOString(), error: null });
+    console.log(`[pencil] ${o.id}: الكتاب جاهز`);
+    if (!u.cover && u.coverStatus !== 'pending') makeCover(u.id);
+  } catch (e) {
+    console.error('[pencil]', e.message);
+    store.update(orderId, { status: 'failed', error: e.message.slice(0, 500) });
+  }
+}
+
 // كمّل رسم طلب وقف (بيرسم الناقص بس من السيرفر، أو بيبعته لـ n8n تاني لو ده الوضع)
 app.post('/api/admin/orders/:id/resume', (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ error: 'المفتاح غلط' });
@@ -667,6 +700,7 @@ app.post('/api/admin/orders/:id/redo-page', async (req, res) => {
   const o = store.get(req.params.id);
   const n = Number((req.body || {}).page);
   if (!o || o.status !== 'ready') return res.status(400).json({ error: 'الطلب لسه مش جاهز' });
+  if (o.bookType === 'pencil') return res.status(400).json({ error: 'صفحات «أمسك القلم» ثابتة، مفيش إعادة رسم (الغلاف بس من زرار الغلاف)' });
   const max = books.pageCount(o);
   if (!Number.isInteger(n) || n < 1 || n > max) return res.status(400).json({ error: `رقم الصفحة لازم يكون من 1 لـ ${max}` });
   if (!pagesGen.enabled()) return res.status(400).json({ error: 'ناقص GEMINI_API_KEY في Railway' });
@@ -693,7 +727,9 @@ async function makeCover(orderId, tries = 2) {
   const pagePath = path.join(RESULTS, o.id, o.images[0]);
   const photoPath = o.photoFile && fs.existsSync(path.join(PHOTOS, o.photoFile)) ? path.join(PHOTOS, o.photoFile) : null;
   try {
-    const { buf, ext } = await coverGen.colorPage({ pagePath, photoPath, order: o });
+    const { buf, ext } = o.bookType === 'pencil'
+      ? await coverGen.pencilCover({ photoPath, order: o })
+      : await coverGen.colorPage({ pagePath, photoPath, order: o });
     const name = 'cover' + ext;
     fs.writeFileSync(path.join(RESULTS, o.id, name), buf);
     store.update(o.id, { cover: name, coverStatus: 'done', coverAt: new Date().toISOString() });
