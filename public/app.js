@@ -35,6 +35,7 @@
       if (c.printPrice != null) { $('printPrice').textContent = c.printPrice; $('fmtPrintPrice').textContent = c.printPrice; }
       $('fmtPdfPrice').textContent = c.price;
       if (c.pencilPrice != null && $('pencilPriceTag')) $('pencilPriceTag').textContent = c.pencilPrice;
+      if (c.numsPrice != null) document.querySelectorAll('.numsPriceTag').forEach((e) => { e.textContent = c.numsPrice; });
       syncPrices();
       if (c.paymentMode === 'mock') $('go').textContent = 'ادفع واعمل الكتاب (دفع تجريبي) 🚀';
       if (c.paymentMode === 'manual') $('go').textContent = 'كمّل للدفع (إنستاباي / محفظة) 🚀';
@@ -51,16 +52,20 @@
   // أسعار الكتاب المختار (أمسك القلم له سعر تاني)
   function syncPrices() {
     if (CFG.paymentMode === 'free' || CFG.price == null) return;
-    const pencil = (document.querySelector('input[name=bookType]:checked') || {}).value === 'pencil';
-    const pdf = pencil && CFG.pencilPrice != null ? CFG.pencilPrice : CFG.price;
-    const prt = pencil && CFG.pencilPrintPrice != null ? CFG.pencilPrintPrice : CFG.printPrice;
+    const bt = (document.querySelector('input[name=bookType]:checked') || {}).value;
+    const nums = bt === 'nums_ar' || bt === 'nums_en';
+    const pencil = bt === 'pencil';
+    const pdf = pencil && CFG.pencilPrice != null ? CFG.pencilPrice : nums && CFG.numsPrice != null ? CFG.numsPrice : CFG.price;
+    const prt = pencil && CFG.pencilPrintPrice != null ? CFG.pencilPrintPrice : nums && CFG.numsPrintPrice != null ? CFG.numsPrintPrice : CFG.printPrice;
     if ($('fmtPdfPrice')) $('fmtPdfPrice').textContent = pdf;
     if ($('fmtPrintPrice') && prt != null) $('fmtPrintPrice').textContent = prt;
   }
   const curPrice = () => {
-    const pencil = (document.querySelector('input[name=bookType]:checked') || {}).value === 'pencil';
+    const bt = (document.querySelector('input[name=bookType]:checked') || {}).value;
     const print = (document.querySelector('input[name=format]:checked') || {}).value === 'print';
-    return pencil ? (print ? CFG.pencilPrintPrice : CFG.pencilPrice) : (print ? CFG.printPrice : CFG.price);
+    if (bt === 'pencil') return print ? CFG.pencilPrintPrice : CFG.pencilPrice;
+    if (bt === 'nums_ar' || bt === 'nums_en') return print ? CFG.numsPrintPrice : CFG.numsPrice;
+    return print ? CFG.printPrice : CFG.price;
   };
 
   // نسخة PDF ولا مطبوعة
@@ -208,7 +213,7 @@
     const g0 = document.querySelector('input[name=childGender]:checked');
     if (t === 'hobbies' && !selected.size) return fail('اختار حاجة واحدة على الأقل بيحبها');
     if (t === 'habits' && !habitSel.size) return fail('اختار عادة واحدة على الأقل');
-    if ((t === 'habits' || t === 'pencil') && !g0) return fail('اختار ولد ولا بنت (عشان الجمل اللي في الكتاب)');
+    if ((t === 'habits' || t === 'pencil' || t === 'nums_ar') && !g0) return fail('اختار ولد ولا بنت (عشان الجمل اللي في الكتاب)');
     if (!adminKey && !$('parentName').value.trim()) return fail('اكتب اسمك');
     const em = $('email').value.trim();
     if (!(adminKey && !em) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('الإيميل مش صحيح');
