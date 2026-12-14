@@ -20,8 +20,8 @@ const PRINT_PRICE_EGP = Number(process.env.PRINT_PRICE_EGP || 119); // سعر ا
 const PENCIL_PRICE_EGP = Number(process.env.PENCIL_PRICE_EGP || 50);
 const PENCIL_PRINT_PRICE_EGP = Number(process.env.PENCIL_PRINT_PRICE_EGP || 90);
 // كتب «تأسيس أرقام» (عربي / إنجليزي): صفحاتها ثابتة بردو، وليها سعر مستقل
-const NUMS_PRICE_EGP = Number(process.env.NUMS_PRICE_EGP || 50);
-const NUMS_PRINT_PRICE_EGP = Number(process.env.NUMS_PRINT_PRICE_EGP || 130);
+const NUMS_PRICE_EGP = Number(process.env.NUMS_PRICE_EGP || 70);
+const NUMS_PRINT_PRICE_EGP = Number(process.env.NUMS_PRINT_PRICE_EGP || 180);
 const NUMS_TYPES = ['nums_ar', 'nums_en'];
 const STATIC_TYPES = ['pencil', ...NUMS_TYPES]; // كتب صفحاتها جاهزة (من غير رسم ولا n8n)
 const priceFor = (bookType, format) => (bookType === 'pencil'
