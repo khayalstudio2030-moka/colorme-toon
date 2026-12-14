@@ -267,7 +267,7 @@ app.post('/api/orders', (req, res) => {
     if (adminFree && !isAdmin(req)) { cleanup(); return res.status(401).json({ error: 'مفتاح الأدمن غلط' }); }
 
     if (!req.file) return fail('ارفع صورة الطفل');
-    const childName = String(b.childName || '').trim().slice(0, 40);
+    let childName = String(b.childName || '').trim().slice(0, 40);
     const email = String(b.email || '').trim().slice(0, 120);
     const parentName = String(b.parentName || '').trim().slice(0, 80);
     let interests = [];
@@ -275,6 +275,7 @@ app.post('/api/orders', (req, res) => {
     interests = interests.map((s) => String(s).trim().slice(0, 60)).filter(Boolean).slice(0, 10);
 
     const childNameEn = String(b.childNameEn || '').replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 30);
+    if (b.bookType === 'nums_en' && childNameEn) childName = childNameEn;
     if (!childName) return fail('اكتب اسم الطفل');
     if (b.bookType === 'nums_en' && !childNameEn && !adminFree) return fail('اكتب اسم الطفل بالإنجليزي');
     if (!parentName && !adminFree) return fail('اكتب اسمك');
