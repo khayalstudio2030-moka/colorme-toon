@@ -23,12 +23,20 @@ const PENCIL_PRINT_PRICE_EGP = Number(process.env.PENCIL_PRINT_PRICE_EGP || 90);
 const NUMS_PRICE_EGP = Number(process.env.NUMS_PRICE_EGP || 70);
 const NUMS_PRINT_PRICE_EGP = Number(process.env.NUMS_PRINT_PRICE_EGP || 180);
 const NUMS_TYPES = ['nums_ar', 'nums_en'];
-const STATIC_TYPES = ['pencil', ...NUMS_TYPES]; // كتب صفحاتها جاهزة (من غير رسم ولا n8n)
+// كتب «تأسيس حروف» (عربي / إنجليزي): نفس الفكرة وسعرها مستقل
+const LETT_PRICE_EGP = Number(process.env.LETT_PRICE_EGP || 70);
+const LETT_PRINT_PRICE_EGP = Number(process.env.LETT_PRINT_PRICE_EGP || 230);
+const LETT_TYPES = ['lett_ar', 'lett_en'];
+const EN_NAME_TYPES = ['nums_en', 'lett_en']; // الاسم بيتكتب بالإنجليزي بس
+const GENDER_TYPES = ['nums_ar', 'lett_ar']; // الشهادة العربي حسب ولد/بنت
+const STATIC_TYPES = ['pencil', ...NUMS_TYPES, ...LETT_TYPES]; // كتب صفحاتها جاهزة (من غير رسم ولا n8n)
 const priceFor = (bookType, format) => (bookType === 'pencil'
   ? (format === 'print' ? PENCIL_PRINT_PRICE_EGP : PENCIL_PRICE_EGP)
-  : NUMS_TYPES.includes(bookType)
-    ? (format === 'print' ? NUMS_PRINT_PRICE_EGP : NUMS_PRICE_EGP)
-    : (format === 'print' ? PRINT_PRICE_EGP : PRICE_EGP));
+  : LETT_TYPES.includes(bookType)
+    ? (format === 'print' ? LETT_PRINT_PRICE_EGP : LETT_PRICE_EGP)
+    : NUMS_TYPES.includes(bookType)
+      ? (format === 'print' ? NUMS_PRINT_PRICE_EGP : NUMS_PRICE_EGP)
+      : (format === 'print' ? PRINT_PRICE_EGP : PRICE_EGP));
 // manual = إنستاباي/محفظة + مراجعة الإيصال · paymob = دفع أوتوماتيك · mock = تجريبي · free = مجاني
 const PAYMENT_MODE = ['paymob', 'free', 'manual'].includes(process.env.PAYMENT_MODE) ? process.env.PAYMENT_MODE : 'mock';
 const MANUAL_PAY = {
@@ -245,7 +253,7 @@ function authOrder(req, res) {
 }
 
 // صور معاينة «أمسك القلم» في قسم «شوف الكتب على الطبيعة» (متضمّنة في lib/pencil-pages.js)
-const STATIC_MOD = { pencil: './lib/pencil-pages', nums_ar: './lib/nums-ar-pages', nums_en: './lib/nums-en-pages' };
+const STATIC_MOD = { pencil: './lib/pencil-pages', nums_ar: './lib/nums-ar-pages', nums_en: './lib/nums-en-pages', lett_ar: './lib/lett-ar-pages', lett_en: './lib/lett-en-pages' };
 app.get('/img/books/:k/:f', (req, res, next) => {
   if (!STATIC_MOD[req.params.k]) return next();
   const b64 = require(STATIC_MOD[req.params.k]).show[req.params.f];
@@ -254,7 +262,7 @@ app.get('/img/books/:k/:f', (req, res, next) => {
 });
 
 // ---------- API ----------
-app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, printPrice: PAYMENT_MODE === 'free' ? 0 : PRINT_PRICE_EGP, pencilPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRICE_EGP, pencilPrintPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRINT_PRICE_EGP, numsPrice: PAYMENT_MODE === 'free' ? 0 : NUMS_PRICE_EGP, numsPrintPrice: PAYMENT_MODE === 'free' ? 0 : NUMS_PRINT_PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
+app.get('/api/config', (req, res) => res.json({ price: PAYMENT_MODE === 'free' ? 0 : PRICE_EGP, printPrice: PAYMENT_MODE === 'free' ? 0 : PRINT_PRICE_EGP, pencilPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRICE_EGP, pencilPrintPrice: PAYMENT_MODE === 'free' ? 0 : PENCIL_PRINT_PRICE_EGP, numsPrice: PAYMENT_MODE === 'free' ? 0 : NUMS_PRICE_EGP, numsPrintPrice: PAYMENT_MODE === 'free' ? 0 : NUMS_PRINT_PRICE_EGP, lettPrice: PAYMENT_MODE === 'free' ? 0 : LETT_PRICE_EGP, lettPrintPrice: PAYMENT_MODE === 'free' ? 0 : LETT_PRINT_PRICE_EGP, currency: 'EGP', paymentMode: PAYMENT_MODE, imagesCount: IMAGES_COUNT }));
 
 app.post('/api/orders', (req, res) => {
   uploadPhoto.single('photo')(req, res, async (err) => {
@@ -275,9 +283,9 @@ app.post('/api/orders', (req, res) => {
     interests = interests.map((s) => String(s).trim().slice(0, 60)).filter(Boolean).slice(0, 10);
 
     const childNameEn = String(b.childNameEn || '').replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 30);
-    if (b.bookType === 'nums_en' && childNameEn) childName = childNameEn;
+    if (EN_NAME_TYPES.includes(b.bookType) && childNameEn) childName = childNameEn;
     if (!childName) return fail('اكتب اسم الطفل');
-    if (b.bookType === 'nums_en' && !childNameEn && !adminFree) return fail('اكتب اسم الطفل بالإنجليزي');
+    if (EN_NAME_TYPES.includes(b.bookType) && !childNameEn && !adminFree) return fail('اكتب اسم الطفل بالإنجليزي');
     if (!parentName && !adminFree) return fail('اكتب اسمك');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !(adminFree && !email)) return fail('الإيميل مش صحيح');
     const bookType = ['habits', 'letters', ...STATIC_TYPES].includes(b.bookType) ? b.bookType : 'hobbies';
@@ -288,7 +296,7 @@ app.post('/api/orders', (req, res) => {
     if (bookType === 'hobbies' && !interests.length) return fail('اختار حاجة واحدة على الأقل الطفل بيحبها');
     if (bookType === 'habits' && !habits.length) return fail('اختار عادة واحدة على الأقل');
     if (bookType === 'habits' && !['boy', 'girl'].includes(b.childGender)) return fail('اختار ولد ولا بنت (عشان الجمل في الكتاب)');
-    if (bookType === 'nums_ar' && !['boy', 'girl'].includes(b.childGender)) return fail('اختار ولد ولا بنت (عشان الجمل في الكتاب)');
+    if (GENDER_TYPES.includes(bookType) && !['boy', 'girl'].includes(b.childGender)) return fail('اختار ولد ولا بنت (عشان الجمل في الكتاب)');
     const phoneRaw = String(b.phone || '').replace(/[\s\-()]/g, '');
     if (phoneRaw && !/^(\+?20|0020)?0?1[0125]\d{8}$/.test(phoneRaw)) return fail('رقم الموبايل مش صحيح (مثلاً 01012345678)');
     if (b.consent !== 'true') return fail('لازم توافق على الشروط');
@@ -744,9 +752,11 @@ async function makeCover(orderId, tries = 2) {
   try {
     const { buf, ext } = o.bookType === 'pencil'
       ? await coverGen.pencilCover({ photoPath, order: o })
-      : NUMS_TYPES.includes(o.bookType)
-        ? await coverGen.numsCover({ photoPath, order: o })
-        : await coverGen.colorPage({ pagePath, photoPath, order: o });
+      : LETT_TYPES.includes(o.bookType)
+        ? await coverGen.lettCover({ photoPath, order: o })
+        : NUMS_TYPES.includes(o.bookType)
+          ? await coverGen.numsCover({ photoPath, order: o })
+          : await coverGen.colorPage({ pagePath, photoPath, order: o });
     const name = 'cover' + ext;
     fs.writeFileSync(path.join(RESULTS, o.id, name), buf);
     store.update(o.id, { cover: name, coverStatus: 'done', coverAt: new Date().toISOString() });
