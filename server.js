@@ -274,7 +274,9 @@ app.post('/api/orders', (req, res) => {
     try { interests = JSON.parse(b.interests || '[]'); } catch { interests = String(b.interests || '').split(','); }
     interests = interests.map((s) => String(s).trim().slice(0, 60)).filter(Boolean).slice(0, 10);
 
+    const childNameEn = String(b.childNameEn || '').replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 30);
     if (!childName) return fail('اكتب اسم الطفل');
+    if (b.bookType === 'nums_en' && !childNameEn && !adminFree) return fail('اكتب اسم الطفل بالإنجليزي');
     if (!parentName && !adminFree) return fail('اكتب اسمك');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !(adminFree && !email)) return fail('الإيميل مش صحيح');
     const bookType = ['habits', 'letters', ...STATIC_TYPES].includes(b.bookType) ? b.bookType : 'hobbies';
@@ -311,6 +313,7 @@ app.post('/api/orders', (req, res) => {
       photoKey: rnd(16),
       status: 'awaiting_payment',
       childName,
+      childNameEn: childNameEn || undefined,
       childAge: Number(b.childAge) > 0 && Number(b.childAge) < 18 ? Number(b.childAge) : null,
       childGender: ['boy', 'girl'].includes(b.childGender) ? b.childGender : null,
       bookType,
