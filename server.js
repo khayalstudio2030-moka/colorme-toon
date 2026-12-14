@@ -72,27 +72,30 @@ app.use((req, res, next) => {
 // لينكات مباشرة لكل نوع كتاب (للبوستات والإعلانات): بتفتح الفورم على النوع ده على طول
 const BOOK_LINKS = {
   '/hobbies': 'book=hobbies', '/habits': 'book=habits',
-  '/arabic': 'book=letters&set=ar', '/abc': 'book=letters&set=en',
-  '/numbers': 'book=letters&set=num_ar', '/numbers-en': 'book=letters&set=num_en',
+  '/pencil': 'book=pencil',
+  '/arabic': 'book=lett_ar', '/abc': 'book=lett_en',
+  '/numbers': 'book=nums_ar', '/numbers-en': 'book=nums_en',
 };
 // معاينة اللينك (فيسبوك/واتساب/لينكد إن) مختلفة لكل نوع كتاب: نفس index.html بس بعنوان ووصف وصورة القسم
 const SITE = 'https://colormetoon.com';
 const BOOK_META = {
   habits: { url: '/habits', img: '/img/og/og-habits.jpg', title: 'كتاب العادات الحلوة — طفلك بطل كل صفحة | ColorMe Toon',
     desc: '10 صفحات تلوين بشكل طفلك وهو بيعمل العادات الحلوة، وتحت كل صفحة جملة باسمه. انتي بتختاري لحد 10 عادات. PDF بـ 199 جنيه.' },
-  ar: { url: '/arabic', img: '/img/og/og-ar.jpg', title: 'حروفي العربي — 28 صفحة تلوين بطلها طفلك | ColorMe Toon',
-    desc: 'من أ لـ ي: كل صفحة فيها الحرف مفرّغ وكلمة بتبدأ بيه، وطفلك مرسوم كرتون من صورته. PDF يتطبع في البيت بـ 199 جنيه.' },
-  en: { url: '/abc', img: '/img/og/og-en.jpg', title: 'My ABC — 26 صفحة تلوين بطلها طفلك | ColorMe Toon',
-    desc: 'من A لـ Z: كل صفحة فيها الحرف الإنجليزي وكلمة بتبدأ بيه (Apple … Zebra)، وطفلك بطل الرسمة. PDF بـ 199 جنيه.' },
-  num_ar: { url: '/numbers', img: '/img/og/og-num_ar.jpg', title: 'أرقامي — 10 صفحات تلوين للأرقام بطلها طفلك | ColorMe Toon',
-    desc: 'من 1 لـ 10: الرقم واسمه (واحد … عشرة)، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
-  num_en: { url: '/numbers-en', img: '/img/og/og-num_en.jpg', title: 'My Numbers — الأرقام بالإنجليزي وطفلك بطلها | ColorMe Toon',
-    desc: 'One to Ten: الرقم واسمه بالإنجليزي، ونفس العدد من الحاجات يعدّها ويلوّنها، وطفلك بطل كل صفحة. PDF بـ 199 جنيه.' },
+  ar: { url: '/arabic', img: '/img/og/og-ar.jpg', title: 'تأسيس حروف عربي — كتاب أنشطة بيتعلّم بيه طفلك الحروف | ColorMe Toon',
+    desc: 'من أ لـ ي: كل حرف في صفحتين فيها تتبّع بالنقط وتلوين وألعاب، والغلاف برسمة كارتون لطفلك وباسمه. PDF بـ 70 جنيه، ومتوفر مطبوع.' },
+  en: { url: '/abc', img: '/img/og/og-en.jpg', title: 'تأسيس حروف إنجليزي — My ABC Activity Book باسم طفلك | ColorMe Toon',
+    desc: 'من A لـ Z: كل حرف في صفحتين فيها تتبّع وتلوين وألعاب، والغلاف برسمة كارتون لطفلك وباسمه. PDF بـ 70 جنيه، ومتوفر مطبوع.' },
+  num_ar: { url: '/numbers', img: '/img/og/og-num_ar.jpg', title: 'تأسيس أرقام عربي — كتاب أنشطة الأرقام ١ – ٢٠ باسم طفلك | ColorMe Toon',
+    desc: 'كل رقم في صفحتين: عدّ وتتبّع واكتب ولوّن، والغلاف برسمة كارتون لطفلك وباسمه. PDF بـ 70 جنيه، ومتوفر مطبوع.' },
+  num_en: { url: '/numbers-en', img: '/img/og/og-num_en.jpg', title: 'تأسيس أرقام إنجليزي — My Numbers Activity Book باسم طفلك | ColorMe Toon',
+    desc: 'الأرقام من 1 لـ 20: كل رقم في صفحتين: عدّ وتتبّع واكتب ولوّن، والغلاف برسمة كارتون لطفلك وباسمه. PDF بـ 70 جنيه، ومتوفر مطبوع.' },
 };
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 let INDEX_HTML = null;
 function bookMetaKey(q) {
   if (q.book === 'habits') return 'habits';
+  const NEW = { lett_ar: 'ar', lett_en: 'en', nums_ar: 'num_ar', nums_en: 'num_en' };
+  if (NEW[q.book]) return NEW[q.book];
   if (q.book === 'letters') { const s = q.set === 'num' ? 'num_ar' : String(q.set || 'ar'); return BOOK_META[s] ? s : 'ar'; }
   return null;
 }
