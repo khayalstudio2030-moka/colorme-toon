@@ -129,7 +129,7 @@
     $('secHobbies').hidden = t !== 'hobbies';
     $('secHabits').hidden = t !== 'habits';
     $('secLetters').hidden = t !== 'letters';
-    { const ne = $('nameEnField'); if (ne) ne.style.display = bookType() === 'nums_en' ? '' : 'none'; }
+    { const en = bookType() === 'nums_en'; const ne = $('nameEnField'), nf = $('nameField'); if (ne) ne.style.display = en ? '' : 'none'; if (nf) nf.style.display = en ? 'none' : ''; }
     syncPrices();
   }
   document.querySelectorAll('input[name=bookType]').forEach((r) => r.addEventListener('change', () => { syncType(); if (window.track) window.track('book_type_' + bookType(), {}, true); }));
@@ -209,8 +209,8 @@
     const fail = (m) => { err.textContent = m; };
     if (!f) return fail('ارفع صورة الطفل الأول');
     if (f.size > 10 * 1024 * 1024) return fail('الصورة أكبر من 10 ميجا');
-    if (!$('childName').value.trim()) return fail('اكتب اسم الطفل');
     const t = bookType();
+    if (t !== 'nums_en' && !$('childName').value.trim()) return fail('اكتب اسم الطفل');
     if (t === 'nums_en' && !/^[A-Za-z][A-Za-z .'-]*$/.test($('childNameEn').value.trim())) return fail('اكتب اسم الطفل بالحروف الإنجليزي');
     const g0 = document.querySelector('input[name=childGender]:checked');
     if (t === 'hobbies' && !selected.size) return fail('اختار حاجة واحدة على الأقل بيحبها');
@@ -231,6 +231,7 @@
     const fd = new FormData();
     fd.append('photo', f);
     ['childName', 'childNameEn', 'childAge', 'notes', 'parentName', 'phone', 'email'].forEach((k) => fd.append(k, $(k).value.trim()));
+    if (t === 'nums_en') fd.set('childName', $('childNameEn').value.trim());
     const g = document.querySelector('input[name=childGender]:checked');
     if (g) fd.append('childGender', g.value);
     // نشيل الإيموجي قبل ما نبعت
