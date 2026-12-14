@@ -35,6 +35,7 @@
       if (c.printPrice != null) { $('printPrice').textContent = c.printPrice; $('fmtPrintPrice').textContent = c.printPrice; }
       $('fmtPdfPrice').textContent = c.price;
       if (c.pencilPrice != null && $('pencilPriceTag')) $('pencilPriceTag').textContent = c.pencilPrice;
+      if (c.lettPrice != null) document.querySelectorAll('.lettPriceTag').forEach((e) => { e.textContent = c.lettPrice; });
       if (c.numsPrice != null) document.querySelectorAll('.numsPriceTag').forEach((e) => { e.textContent = c.numsPrice; });
       syncPrices();
       if (c.paymentMode === 'mock') $('go').textContent = 'ادفع واعمل الكتاب (دفع تجريبي) 🚀';
@@ -54,9 +55,10 @@
     if (CFG.paymentMode === 'free' || CFG.price == null) return;
     const bt = (document.querySelector('input[name=bookType]:checked') || {}).value;
     const nums = bt === 'nums_ar' || bt === 'nums_en';
+    const lett = bt === 'lett_ar' || bt === 'lett_en';
     const pencil = bt === 'pencil';
-    const pdf = pencil && CFG.pencilPrice != null ? CFG.pencilPrice : nums && CFG.numsPrice != null ? CFG.numsPrice : CFG.price;
-    const prt = pencil && CFG.pencilPrintPrice != null ? CFG.pencilPrintPrice : nums && CFG.numsPrintPrice != null ? CFG.numsPrintPrice : CFG.printPrice;
+    const pdf = pencil && CFG.pencilPrice != null ? CFG.pencilPrice : lett && CFG.lettPrice != null ? CFG.lettPrice : nums && CFG.numsPrice != null ? CFG.numsPrice : CFG.price;
+    const prt = pencil && CFG.pencilPrintPrice != null ? CFG.pencilPrintPrice : lett && CFG.lettPrintPrice != null ? CFG.lettPrintPrice : nums && CFG.numsPrintPrice != null ? CFG.numsPrintPrice : CFG.printPrice;
     if ($('fmtPdfPrice')) $('fmtPdfPrice').textContent = pdf;
     if ($('fmtPrintPrice') && prt != null) $('fmtPrintPrice').textContent = prt;
   }
@@ -65,6 +67,7 @@
     const print = (document.querySelector('input[name=format]:checked') || {}).value === 'print';
     if (bt === 'pencil') return print ? CFG.pencilPrintPrice : CFG.pencilPrice;
     if (bt === 'nums_ar' || bt === 'nums_en') return print ? CFG.numsPrintPrice : CFG.numsPrice;
+    if (bt === 'lett_ar' || bt === 'lett_en') return print ? CFG.lettPrintPrice : CFG.lettPrice;
     return print ? CFG.printPrice : CFG.price;
   };
 
@@ -129,7 +132,7 @@
     $('secHobbies').hidden = t !== 'hobbies';
     $('secHabits').hidden = t !== 'habits';
     $('secLetters').hidden = t !== 'letters';
-    { const en = bookType() === 'nums_en'; const ne = $('nameEnField'), nf = $('nameField'); if (ne) ne.style.display = en ? '' : 'none'; if (nf) nf.style.display = en ? 'none' : ''; }
+    { const en = ['nums_en', 'lett_en'].includes(bookType()); const ne = $('nameEnField'), nf = $('nameField'); if (ne) ne.style.display = en ? '' : 'none'; if (nf) nf.style.display = en ? 'none' : ''; }
     syncPrices();
   }
   document.querySelectorAll('input[name=bookType]').forEach((r) => r.addEventListener('change', () => { syncType(); if (window.track) window.track('book_type_' + bookType(), {}, true); }));
@@ -210,12 +213,12 @@
     if (!f) return fail('ارفع صورة الطفل الأول');
     if (f.size > 10 * 1024 * 1024) return fail('الصورة أكبر من 10 ميجا');
     const t = bookType();
-    if (t !== 'nums_en' && !$('childName').value.trim()) return fail('اكتب اسم الطفل');
-    if (t === 'nums_en' && !/^[A-Za-z][A-Za-z .'-]*$/.test($('childNameEn').value.trim())) return fail('اكتب اسم الطفل بالحروف الإنجليزي');
+    if (!['nums_en', 'lett_en'].includes(t) && !$('childName').value.trim()) return fail('اكتب اسم الطفل');
+    if (['nums_en', 'lett_en'].includes(t) && !/^[A-Za-z][A-Za-z .'-]*$/.test($('childNameEn').value.trim())) return fail('اكتب اسم الطفل بالحروف الإنجليزي');
     const g0 = document.querySelector('input[name=childGender]:checked');
     if (t === 'hobbies' && !selected.size) return fail('اختار حاجة واحدة على الأقل بيحبها');
     if (t === 'habits' && !habitSel.size) return fail('اختار عادة واحدة على الأقل');
-    if ((t === 'habits' || t === 'pencil' || t === 'nums_ar') && !g0) return fail('اختار ولد ولا بنت (عشان الجمل اللي في الكتاب)');
+    if ((t === 'habits' || t === 'pencil' || t === 'nums_ar' || t === 'lett_ar') && !g0) return fail('اختار ولد ولا بنت (عشان الجمل اللي في الكتاب)');
     if (!adminKey && !$('parentName').value.trim()) return fail('اكتب اسمك');
     const em = $('email').value.trim();
     if (!(adminKey && !em) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('الإيميل مش صحيح');
@@ -231,7 +234,7 @@
     const fd = new FormData();
     fd.append('photo', f);
     ['childName', 'childNameEn', 'childAge', 'notes', 'parentName', 'phone', 'email'].forEach((k) => fd.append(k, $(k).value.trim()));
-    if (t === 'nums_en') fd.set('childName', $('childNameEn').value.trim());
+    if (['nums_en', 'lett_en'].includes(t)) fd.set('childName', $('childNameEn').value.trim());
     const g = document.querySelector('input[name=childGender]:checked');
     if (g) fd.append('childGender', g.value);
     // نشيل الإيموجي قبل ما نبعت
